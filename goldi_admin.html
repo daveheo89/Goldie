@@ -1614,7 +1614,8 @@ window.showDetail=id=>{
     rows.push(['⚫ 파기일', fmt(c.cancelled_at)]);
     if (c.cancel_reason) rows.push(['파기 사유', c.cancel_reason]);
     rows.push(['처리 방식', dispositionText]);
-    rows.push(['남은 금액 (매출 반영)', `${numFmt(window.contractRetainedAmount(c))}원`]);
+    rows.push(['남은 금액 (매출 반영)', numFmt(window.contractRetainedAmount(c))]);
+    rows.push(['파양 동의 자료', `<div id="evidenceView_${id}" style="display:flex; gap:6px; flex-wrap:wrap;"><span style="color:var(--gray); font-size:12px;">불러오는 중…</span></div>`]);
   }
 
   const btns = c.cancelled ? `
@@ -1638,6 +1639,7 @@ window.showDetail=id=>{
   document.getElementById('modalBody').innerHTML=rows.map(([k,v])=>`
     <div class="detail-row"><span class="detail-key">${k}</span><span class="detail-val">${v}</span></div>`).join('') + gmBlock(id, c) + btns;
   document.getElementById('detailModal').classList.add('open');
+  if (c.cancelled) window.loadEvidence(id, `evidenceView_${id}`, false);
 };
 
 // 🗑️ 분양 파기 — 사유/계약금 처리 방식을 입력받는 폼으로 전환
@@ -1649,8 +1651,12 @@ window.startCancelContract = id => {
       파기하면 "${c.dogname||''}"는 다시 <strong>분양 전</strong> 상태로 돌아가며, 이 계약은 삭제되지 않고 "파기됨" 이력으로 남습니다.
     </div>
     <div class="ffield" style="margin-bottom:10px;">
+      <label>파양·파기 일자</label>
+      <input type="date" id="cancel_date" value="${esc(c.cancelled_at || new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10))}" oninput="renderCancelConsentMsg('${id}')">
+    </div>
+    <div class="ffield" style="margin-bottom:10px;">
       <label>파기 사유 (선택)</label>
-      <textarea id="cancel_reason" style="border:1.5px solid var(--gray-l); border-radius:7px; padding:10px; width:100%; height:50px; font-family:inherit;" placeholder="예: 구매자 변심, 잔금 미납 등"></textarea>
+      <textarea id="cancel_reason" oninput="renderCancelConsentMsg('${id}')" style="border:1.5px solid var(--gray-l); border-radius:7px; padding:10px; width:100%; height:50px; font-family:inherit;" placeholder="예: 구매자 변심, 잔금 미납 등"></textarea>
     </div>
     <div class="ffield" style="margin-bottom:10px;">
       <label>계약금 처리</label>
@@ -1663,7 +1669,21 @@ window.startCancelContract = id => {
     </div>
     <div class="ffield" id="cancel_partial_wrap" style="margin-bottom:14px; display:none;">
       <label>환불 금액 (원)</label>
-      <input type="number" id="cancel_refund_amount" placeholder="예: 100000">
+      <input type="number" id="cancel_refund_amount" placeholder="예: 100000" oninput="renderCancelConsentMsg('${id}')">
+    </div>
+    <div class="ffield" style="margin-bottom:10px;">
+      <label>📩 동의 요청 메시지 (자동 작성 · 고객에게 보내고 답장을 받으세요)</label>
+      <textarea id="cancel_consent_msg" style="border:1.5px solid var(--gray-l); border-radius:7px; padding:10px; width:100%; height:220px; font-family:inherit; font-size:12px; line-height:1.5;"></textarea>
+      <div style="display:flex; gap:6px; margin-top:6px; flex-wrap:wrap;">
+        <button type="button" class="btn btn-sm" style="background:#FEE500; color:#191919; font-weight:700; border:none;" onclick="shareCancelConsentMsg()">💬 카톡으로 보내기</button>
+        <button type="button" class="btn btn-gray btn-sm" onclick="copyCancelConsentMsg()">📋 복사</button>
+        <button type="button" class="btn btn-gray btn-sm" onclick="renderCancelConsentMsg('${id}', true)">↺ 다시 만들기</button>
+      </div>
+    </div>
+    <div class="ffield" style="margin-bottom:14px;">
+      <label>📎 파양 동의 캡처 첨부 (고객 답장 스크린샷)</label>
+      <input type="file" id="cancel_evidence_input" accept="image/*" multiple onchange="uploadEvidence('${id}', this)">
+      <div id="cancel_evidence_list" style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;"></div>
     </div>
     <div class="btn-row" style="gap:8px;">
       <button class="btn btn-gray" onclick="showDetail('${id}')">돌아가기</button>
@@ -1681,6 +1701,150 @@ window.startCancelContract = id => {
     window.selectCancelDisposition(c.deposit_disposition || 'forfeit');
     const okBtn = document.querySelector('#modalBody button[onclick^="confirmCancelContract"]'); if (okBtn) okBtn.textContent = '💾 변경 저장';
   }
+  window._cancelFormId = id;
+  window.renderCancelConsentMsg(id, true);
+  window.loadEvidence(id, 'cancel_evidence_list', true);
+};
+
+// ── 📩 파양·계약 해지 동의 요청 메시지 자동 작성 ──
+function josa(w, withBatchim, without){ const ch = String(w||'').trim().slice(-1).charCodeAt(0); if (ch < 0xAC00 || ch > 0xD7A3) return without; return ((ch - 0xAC00) % 28) ? withBatchim : without; }
+function dotDate(ymd){ return /^\d{4}-\d{2}-\d{2}$/.test(ymd||'') ? ymd.replace(/-/g,'.') : (ymd || '—'); }
+window.buildCancelConsentMsg = (c, opt) => {
+  const disp = opt.disposition || 'forfeit';
+  const price = Number(c.price) || 0, deposit = Number(c.deposit) || 0;
+  const refund = Number(opt.refundAmount) || 0;
+  const won = n => Number(n).toLocaleString('ko-KR') + '원';
+  const isAdoptReturn = disp === 'none';
+  const word = isAdoptReturn ? '파양' : '계약 해지';
+  const payState = c.balance_paid ? '완납' : (c.deposit_paid === false ? '미납' : `계약금 ${won(deposit)} 납부`);
+  const f = parentName(c.femaleCode,'female',c.femaleName,''), m = parentName(c.maleCode,'male',c.maleName,'');
+  const methodLine = {
+    none: '무상 파양 (기 납부한 분양금은 반환하지 않음)',
+    forfeit: `계약금 몰수 (계약금 ${won(deposit)}은 반환하지 않음)`,
+    refund: `계약금 전액 환불 (${won(refund || deposit)} 반환)`,
+    partial: `계약금 부분 환불 (${won(refund)} 반환)`
+  }[disp];
+  const agree1 = {
+    none: `본인은 개인 사정으로 위 반려견의 파양을 요청하며, 분양금 반환 없이 무상으로 파양하는 데 동의합니다.`,
+    forfeit: `본인은 위 분양 계약의 해지를 요청하며, 계약금 반환 없이 계약을 해지하는 데 동의합니다.`,
+    refund: `본인은 위 분양 계약의 해지를 요청하며, 계약금 ${won(refund || deposit)}을 반환받고 계약을 해지하는 데 동의합니다.`,
+    partial: `본인은 위 분양 계약의 해지를 요청하며, ${won(refund)}을 반환받고 계약을 해지하는 데 동의합니다.`
+  }[disp];
+  const agree2 = isAdoptReturn
+    ? '파양일 이후 위 반려견의 소유권 및 모든 권리는 골디쉼터에 귀속됩니다.'
+    : '계약 해지일 이후 위 반려견에 대한 분양 계약상 모든 권리는 소멸합니다.';
+  const name = c.buyer_name || '';
+  return `[골디쉼터 ${word} 동의서]
+
+■ 보호자 정보
+- 성명: ${name}
+- 연락처: ${c.buyer_phone || ''}
+
+■ 반려견 정보
+- 이름: ${c.dogname || ''} (${genderTxt(c.sex)})
+- 출생일: ${dotDate(c.birthB)}
+- 부모: ${f || '—'}(♀) × ${m || '—'}(♂)
+- 분양 계약일: ${dotDate(c.contract_date)}
+- 분양가: ${won(price)} (${payState})
+
+■ ${word} 내용
+- ${word} 일자: ${dotDate(opt.date)}
+- ${word} 사유: ${opt.reason || '보호자 개인 사정'}
+- 처리 방식: ${methodLine}
+
+■ 동의 사항
+1. ${agree1}
+2. ${agree2}
+3. 본 ${word}${josa(word,'과','와')} 관련하여 향후 어떠한 이의나 금전적 청구도 제기하지 않습니다.
+
+위 내용을 확인하셨으면 아래 문구를 그대로 답장해 주세요.
+
+"본인 ${name}${josa(name,'은','는')} 위 ${word} 내용을 확인하였으며 이에 동의합니다."
+
+골디쉼터`;
+};
+window.renderCancelConsentMsg = (id, force) => {
+  const c = window._contracts[id]; const el = document.getElementById('cancel_consent_msg');
+  if (!c || !el) return;
+  if (!force && el.dataset.edited === '1') return; // 직접 고친 내용은 덮어쓰지 않음
+  el.value = window.buildCancelConsentMsg(c, {
+    disposition: window._cancelDisposition || 'forfeit',
+    refundAmount: window._cancelDisposition === 'refund' ? (Number(c.deposit) || 0) : (document.getElementById('cancel_refund_amount')?.value || 0),
+    date: document.getElementById('cancel_date')?.value,
+    reason: (document.getElementById('cancel_reason')?.value || '').trim()
+  });
+  el.dataset.edited = '0';
+  el.oninput = () => { el.dataset.edited = '1'; };
+};
+window.copyCancelConsentMsg = async () => {
+  const ok = await safeCopy(document.getElementById('cancel_consent_msg')?.value || '');
+  toast(ok ? '📋 복사했어요.' : '복사 실패');
+};
+window.shareCancelConsentMsg = async () => {
+  const text = document.getElementById('cancel_consent_msg')?.value || '';
+  if (navigator.share) {
+    try { await navigator.share({ title: '골디쉼터 동의서', text }); return; }
+    catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const ok = await safeCopy(text);
+  toast(ok ? '📋 복사했어요. 카톡에 붙여넣어 보내주세요.' : '복사 실패');
+};
+
+// ── 📎 파양 동의 캡처: Cloudinary 업로드 + 관리자 전용 contractEvidence/{계약ID} 에 주소 저장 ──
+const EVIDENCE_CLOUD = 'gsczj8iv', EVIDENCE_PRESET = 'goldie_upload';
+function shrinkImage(file, maxSide, quality){
+  return new Promise((resolve) => {
+    const img = new Image(); const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const k = Math.min(1, maxSide / Math.max(img.width, img.height));
+      const cv = document.createElement('canvas'); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      URL.revokeObjectURL(url);
+      cv.toBlob(b => resolve(b || file), 'image/jpeg', quality);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); resolve(file); };
+    img.src = url;
+  });
+}
+window.uploadEvidence = async (id, input) => {
+  const files = Array.from(input.files || []); if (!files.length) return;
+  const list = document.getElementById('cancel_evidence_list');
+  for (const f of files) {
+    const ph = document.createElement('div'); ph.textContent = '⏳ 올리는 중…'; ph.style.cssText = 'font-size:11px; color:var(--gray); padding:8px;';
+    list?.appendChild(ph);
+    try {
+      const blob = await shrinkImage(f, 1600, 0.85);
+      const fd = new FormData(); fd.append('file', blob, 'consent.jpg'); fd.append('upload_preset', EVIDENCE_PRESET); fd.append('folder', 'contract_evidence');
+      const res = await fetch(`https://api.cloudinary.com/v1_1/${EVIDENCE_CLOUD}/image/upload`, { method: 'POST', body: fd });
+      const j = await res.json();
+      if (!j.secure_url) throw new Error(j.error?.message || '업로드 실패');
+      await fbPush(ref(db, `contractEvidence/${id}`), { url: j.secure_url, uploaded_at: new Date().toISOString() });
+    } catch (e) {
+      console.error(e); toast('⚠️ 캡처 업로드 실패: ' + (e.code || e.message) + (String(e.code||e.message).includes('PERMISSION') ? ' (Firebase 규칙에 contractEvidence 추가 필요)' : ''));
+    } finally { ph.remove(); }
+  }
+  input.value = '';
+  window.loadEvidence(id, 'cancel_evidence_list', true);
+};
+window.loadEvidence = async (id, targetId, editable) => {
+  const el = document.getElementById(targetId); if (!el) return;
+  try {
+    const snap = await get(ref(db, `contractEvidence/${id}`));
+    const v = snap.val() || {};
+    const items = Object.entries(v).filter(([, x]) => x && x.url);
+    if (!items.length) { el.innerHTML = editable ? '' : '<span style="color:var(--gray); font-size:12px;">첨부 없음</span>'; return; }
+    el.innerHTML = items.map(([k, x]) => `<div style="position:relative;">
+      <a href="${esc(x.url)}" target="_blank" rel="noopener"><img src="${esc(x.url.replace('/upload/', '/upload/w_200,c_limit/'))}" style="width:70px; height:70px; object-fit:cover; border-radius:6px; border:1px solid var(--gray-l);"></a>
+      ${editable ? `<button type="button" onclick="removeEvidence('${id}','${k}')" style="position:absolute; top:-6px; right:-6px; width:20px; height:20px; border-radius:50%; border:none; background:#E74C3C; color:#fff; font-size:11px; cursor:pointer;">✕</button>` : ''}
+    </div>`).join('');
+  } catch (e) {
+    el.innerHTML = `<span style="color:var(--gray); font-size:11px;">불러오지 못했어요 (${esc(e.code || e.message)})</span>`;
+  }
+};
+window.removeEvidence = async (id, key) => {
+  if (!confirm('이 캡처를 뺄까요?')) return;
+  try { await fbRemove(ref(db, `contractEvidence/${id}/${key}`)); window.loadEvidence(id, 'cancel_evidence_list', true); }
+  catch (e) { toast('⚠️ 삭제 실패: ' + (e.code || e.message)); }
 };
 
 // 파기 계약에서 실제로 남은 금액 = 받은 금액 − 환불액 (파기 안 된 계약은 분양가)
@@ -1699,6 +1863,7 @@ window.selectCancelDisposition = v => {
   document.querySelectorAll('.cancel-disp-opt').forEach(el => el.classList.toggle('active', el.dataset.v === v));
   const wrap = document.getElementById('cancel_partial_wrap');
   if (wrap) wrap.style.display = v === 'partial' ? 'block' : 'none';
+  if (window._cancelFormId) window.renderCancelConsentMsg(window._cancelFormId);
 };
 
 window.confirmCancelContract = async id => {
@@ -1728,7 +1893,7 @@ window.confirmCancelContract = async id => {
 
   const cancelData = {
     cancelled: true,
-    cancelled_at: new Date().toISOString().slice(0,10),
+    cancelled_at: (/^\d{4}-\d{2}-\d{2}$/.test(document.getElementById('cancel_date')?.value || '') ? document.getElementById('cancel_date').value : new Date().toISOString().slice(0,10)),
     cancel_reason: reason,
     deposit_disposition: disposition,
     deposit_refund_amount: refundAmount
