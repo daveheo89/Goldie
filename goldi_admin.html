@@ -1264,9 +1264,14 @@ window.renderContractAnalytics = () => {
   const monthList = all.filter(([, c]) => (c.contract_date || '').startsWith(ym));
   const prevMonthList = all.filter(([, c]) => (c.contract_date || '').startsWith(prevYm));
   const monthCount = monthList.length;
-  const monthRevenue = monthList.reduce((s, [, c]) => s + (Number(c.price) || 0), 0);
+  // 파기 계약도 실제로 남은 금액(받은 금액 − 환불액)은 계약한 달 매출에 포함
+  const cancelledRetained = ymKey => rawAll
+    .filter(([, c]) => c.cancelled && !window.isGhostContract(c) && (c.contract_date || '').startsWith(ymKey))
+    .reduce((s, [, c]) => s + window.contractRetainedAmount(c), 0);
+  const monthRetained = cancelledRetained(ym);
+  const monthRevenue = monthList.reduce((s, [, c]) => s + (Number(c.price) || 0), 0) + monthRetained;
   const prevCount = prevMonthList.length;
-  const prevRevenue = prevMonthList.reduce((s, [, c]) => s + (Number(c.price) || 0), 0);
+  const prevRevenue = prevMonthList.reduce((s, [, c]) => s + (Number(c.price) || 0), 0) + cancelledRetained(prevYm);
 
   const pct = (cur, prev) => {
     if (!prev) return cur ? '▲ 신규' : '—';
@@ -1298,6 +1303,7 @@ window.renderContractAnalytics = () => {
         <div style="font-size:11px; color:var(--gray); font-weight:700;">매출</div>
         <div style="font-size:20px; font-weight:800; color:var(--br);">${numFmt(monthRevenue)}</div>
         <div style="font-size:11px; font-weight:700; color:${pctColor(monthRevenue, prevRevenue)};">전월대비 ${pct(monthRevenue, prevRevenue)}</div>
+        ${monthRetained ? `<div style="font-size:10px; color:var(--gray);">파기 유지금 ${numFmt(monthRetained)} 포함</div>` : ''}
       </div>
       <div class="card" style="text-align:center; padding:12px;">
         <div style="font-size:11px; color:var(--gray); font-weight:700;">평균 분양가</div>
@@ -1458,7 +1464,7 @@ window.exportCSV = () => {
   const lines = [headers.join(',')];
   rows.sort((a,b)=>(a.contract_date||'').localeCompare(b.contract_date||'')).forEach(c=>{
     const st = window.contractStatus(c);
-    const dispositionText = { forfeit: '몰수', refund: '전액환불', partial: `부분환불(${c.deposit_refund_amount||0})` }[c.deposit_disposition] || '';
+    const dispositionText = { forfeit: '몰수', refund: '전액환불', partial: `부분환불(${c.deposit_refund_amount||0})`, none: '무상파양(환불없음)' }[c.deposit_disposition] || '';
     const vals = [
       c.contract_date||'', c.dogname||'', genderTxt(c.sex)||'', c.buyer_name||'', c.buyer_phone||'',
       (c.buyer_addr||'').replace(/,/g,' '), c.price||0, c.deposit||0,
@@ -1604,16 +1610,18 @@ window.showDetail=id=>{
   ].filter(([,v])=>v&&v!=='—'&&v!=='undefined'&&v!=='null');
 
   if (c.cancelled) {
-    const dispositionText = { forfeit: '계약금 전액 몰수', refund: '계약금 전액 환불', partial: `부분 환불 (${c.deposit_refund_amount?numFmt(c.deposit_refund_amount):0}원)` }[c.deposit_disposition] || '—';
+    const dispositionText = { forfeit: '계약금 전액 몰수', refund: '계약금 전액 환불', partial: `부분 환불 (${c.deposit_refund_amount?numFmt(c.deposit_refund_amount):0}원)`, none: '무상 파양 (환불 없음)' }[c.deposit_disposition] || '—';
     rows.push(['⚫ 파기일', fmt(c.cancelled_at)]);
     if (c.cancel_reason) rows.push(['파기 사유', c.cancel_reason]);
-    rows.push(['계약금 처리', dispositionText]);
+    rows.push(['처리 방식', dispositionText]);
+    rows.push(['남은 금액 (매출 반영)', `${numFmt(window.contractRetainedAmount(c))}원`]);
   }
 
   const btns = c.cancelled ? `
     <div class="btn-row" style="margin-top:14px; gap:8px; flex-wrap:wrap;">
       <button class="btn btn-br btn-sm" onclick="toggleContractPdf('${id}')">📄 계약서 PDF 보기</button>
       <button class="btn btn-gray btn-sm" onclick="startEditContract('${id}')">✏️ 정보 수정</button>
+      <button class="btn btn-gold btn-sm" onclick="startCancelContract('${id}')">🔁 처리 방식 변경</button>
       <button class="btn btn-sm" style="background:#27AE60; color:#fff;" onclick="restoreContract('${id}')">♻️ 파기 복구</button>
     </div>
     <div id="pdfPreviewWrap" data-open="0"></div>
@@ -1650,6 +1658,7 @@ window.startCancelContract = id => {
         <button type="button" class="status-opt cancel-disp-opt active" data-v="forfeit" onclick="selectCancelDisposition('forfeit')">몰수</button>
         <button type="button" class="status-opt cancel-disp-opt" data-v="refund" onclick="selectCancelDisposition('refund')">전액 환불</button>
         <button type="button" class="status-opt cancel-disp-opt" data-v="partial" onclick="selectCancelDisposition('partial')">부분 환불</button>
+        <button type="button" class="status-opt cancel-disp-opt" data-v="none" onclick="selectCancelDisposition('none')">무상 파양 (환불 없음)</button>
       </div>
     </div>
     <div class="ffield" id="cancel_partial_wrap" style="margin-bottom:14px; display:none;">
@@ -1663,6 +1672,26 @@ window.startCancelContract = id => {
   `;
   document.getElementById('modalBody').innerHTML = html;
   window._cancelDisposition = 'forfeit';
+  if (c.cancelled) {
+    // 이미 파기된 계약: 처리 방식만 변경 (파기일·강아지 상태는 그대로)
+    const head = document.querySelector('#modalBody .stitle');
+    if (head) head.textContent = `🔁 처리 방식 변경 — ${c.buyer_name || ''} 님 (${c.dogname || ''})`;
+    const reasonEl = document.getElementById('cancel_reason'); if (reasonEl) reasonEl.value = c.cancel_reason || '';
+    const amtEl = document.getElementById('cancel_refund_amount'); if (amtEl && c.deposit_disposition === 'partial') amtEl.value = c.deposit_refund_amount || '';
+    window.selectCancelDisposition(c.deposit_disposition || 'forfeit');
+    const okBtn = document.querySelector('#modalBody button[onclick^="confirmCancelContract"]'); if (okBtn) okBtn.textContent = '💾 변경 저장';
+  }
+};
+
+// 파기 계약에서 실제로 남은 금액 = 받은 금액 − 환불액 (파기 안 된 계약은 분양가)
+window.contractRetainedAmount = c => {
+  if (!c) return 0;
+  const price = Number(c.price) || 0;
+  if (!c.cancelled) return price;
+  const deposit = Number(c.deposit) || 0;
+  const received = c.balance_paid ? price : (c.deposit_paid === false ? 0 : deposit);
+  const refund = c.deposit_disposition === 'none' ? 0 : (Number(c.deposit_refund_amount) || 0);
+  return Math.max(received - refund, 0);
 };
 
 window.selectCancelDisposition = v => {
@@ -1683,7 +1712,18 @@ window.confirmCancelContract = async id => {
     if (refundAmount <= 0) { toast('환불 금액을 입력해주세요.'); return; }
   }
 
-  const dispositionText = { forfeit: '계약금 전액 몰수', refund: '계약금 전액 환불', partial: `계약금 중 ${numFmt(refundAmount)}원 환불` }[disposition];
+  const dispositionText = { forfeit: '계약금 전액 몰수', refund: '계약금 전액 환불', partial: `계약금 중 ${numFmt(refundAmount)}원 환불`, none: '무상 파양 (환불 없음)' }[disposition];
+  if (c.cancelled) {
+    const upd = { deposit_disposition: disposition, deposit_refund_amount: refundAmount, cancel_reason: reason };
+    try {
+      await update(ref(db, `contracts/${id}`), upd);
+      Object.assign(window._contracts[id], upd);
+      toast(`🔁 처리 방식을 "${dispositionText}"(으)로 바꿨어요.`);
+      if (typeof window.renderContractAnalytics === 'function') window.renderContractAnalytics();
+      showDetail(id);
+    } catch (e) { alert('변경 실패: ' + e.message); }
+    return;
+  }
   if (!confirm(`정말로 이 분양 계약을 파기하시겠습니까?\n\n- 강아지: ${c.dogname||''}\n- 구매자: ${c.buyer_name||''}\n- 계약금 처리: ${dispositionText}\n\n파기 후 "${c.dogname||''}"는 다시 분양 전 상태가 됩니다.`)) return;
 
   const cancelData = {

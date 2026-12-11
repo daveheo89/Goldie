@@ -239,14 +239,24 @@ td input,td select{padding:6px 7px;font-size:13px}
             total:rows.length*unit,confirmedTotal:confirmed*unit,openTotal:open*unit};
   }
 
+  // 파기 계약은 받은 금액 − 환불액만 수입 (어드민 contractRetainedAmount 와 같은 기준)
+  function retainedAmount(c){
+    var price=Number(c.price)||0;
+    if(!c.cancelled)return price;
+    var deposit=Number(c.deposit)||0;
+    var received=c.balance_paid?price:(c.deposit_paid===false?0:deposit);
+    var refund=c.deposit_disposition==='none'?0:(Number(c.deposit_refund_amount)||0);
+    return Math.max(received-refund,0);
+  }
+
   // 계약일이 해당 월인 계약의 실제 분양가 합 (계약서 작성 시점 = 그 달 수입)
   function realizedForMonth(contracts,ym){
     var rows=[],total=0;
     Object.keys(contracts||{}).forEach(function(id){
       var c=contracts[id]||{};
-      var price=Number(c.price)||0;
+      var price=retainedAmount(c);
       if(!price||monthOf(c.contract_date)!==ym)return;
-      rows.push({id:id,date:c.contract_date,dogname:c.dogname||'',price:price,deposit:Number(c.deposit)||0,
+      rows.push({id:id,date:c.contract_date,dogname:(c.dogname||'')+(c.cancelled?' (파기·유지금)':''),price:price,deposit:Number(c.deposit)||0,
                  transfer_name:c.transfer_name||''});
       total+=price;
     });
@@ -470,7 +480,7 @@ async function loadContracts(){
     const res=await fetch(`${FB.databaseURL}/contracts.json?shallow=true&auth=${token}`);
     if(!res.ok) throw new Error('HTTP '+res.status);
     const keys=Object.keys(await res.json()||{});
-    const fields=['contract_date','price','dogname','deposit','transfer_name'];
+    const fields=['contract_date','price','dogname','deposit','transfer_name','cancelled','deposit_disposition','deposit_refund_amount','balance_paid','deposit_paid'];
     const out={};
     for(let i=0;i<keys.length;i+=8){
       await Promise.all(keys.slice(i,i+8).map(async id=>{
