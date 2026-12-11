@@ -3219,7 +3219,10 @@ header p{color:rgba(255,255,255,.75);font-size:.78rem;margin-top:2px;}
 
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
           <div class="sec-title" style="margin-bottom:0;">💉 정기 투약 관리</div>
-          <button type="button" class="btn-outline btn-sm" onclick="addRoutineMed()">+ 새 약품 추가</button>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
+            <button type="button" class="btn-outline btn-sm" onclick="openRmedPasteModal()">📋 붙여넣기 기록</button>
+            <button type="button" class="btn-outline btn-sm" onclick="addRoutineMed()">+ 새 약품 추가</button>
+          </div>
         </div>
 
         <div class="calendar-container" style="padding:0; box-shadow:none; margin-top:0;">
@@ -3298,6 +3301,31 @@ header p{color:rgba(255,255,255,.75);font-size:.78rem;margin-top:2px;}
         </div>
         <div id="rmed-day-dog-checklist" style="max-height:38vh; overflow-y:auto; margin:10px 0;"></div>
         <button type="button" class="btn" onclick="saveRmedDayRecords()">저장</button>
+      </div>
+    </div>
+
+    <!-- 정기 투약: 카톡 붙여넣기로 한 번에 기록 -->
+    <div class="modal-overlay" id="rmed-paste-modal" onclick="if(event.target===this)closeRmedPasteModal()">
+      <div class="modal">
+        <div class="modal-header">
+          <h2>📋 붙여넣기 기록</h2>
+          <button class="modal-close" onclick="closeRmedPasteModal()">✕</button>
+        </div>
+        <div class="form-group">
+          <label>약품</label>
+          <select id="rmed-paste-med"></select>
+        </div>
+        <div class="form-group">
+          <label>투약 날짜</label>
+          <input type="date" id="rmed-paste-date">
+        </div>
+        <div class="form-group">
+          <label>이름 목록 (카톡 내용 그대로 붙여넣기)</label>
+          <textarea id="rmed-paste-text" rows="4" placeholder="예: 후추 율무 포순 귀남 노랑(백두) 충북 봄이" style="width:100%;box-sizing:border-box;"></textarea>
+        </div>
+        <button type="button" class="btn-outline btn-sm" onclick="previewRmedPaste()" style="width:100%;">🔍 이름 확인</button>
+        <div id="rmed-paste-preview" style="max-height:36vh; overflow-y:auto; margin:10px 0;"></div>
+        <button type="button" class="btn" id="rmed-paste-save" onclick="saveRmedPaste()" style="display:none;">저장</button>
       </div>
     </div>
 
@@ -9652,6 +9680,102 @@ function renderRmedDayDogChecklist(){
     </label>`;
   }).join('');
 }
+
+// ── 붙여넣기 기록: 이름 목록 → 개체 자동 연결 ──
+function rmedLocalToday(){ return new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10); }
+function rmedNameVariants(raw){
+  const out = new Set();
+  String(raw||'').replace(/\s+/g,'').split(/[()（）]/).forEach(part => {
+    const n = part.trim().toLowerCase();
+    if (!n) return;
+    out.add(n);
+    if (n.length >= 2 && n.endsWith('이')) out.add(n.slice(0,-1));
+  });
+  return out;
+}
+function rmedParseTokens(text, skipWords){
+  const skip = new Set((skipWords||[]).map(w=>String(w).replace(/\s+/g,'').toLowerCase()));
+  const norm = String(text||'').replace(/\s*[(（]\s*/g,'(').replace(/\s*[)）]/g,')');
+  const seen = new Set(); const tokens = [];
+  norm.split(/[\s,，、·\/]+/).forEach(t => {
+    t = t.trim().replace(/^[-•*]+|[.。!]+$/g,'');
+    if (!t || /^[\d.\-:~월일년]+$/.test(t)) return;
+    if (skip.has(t.toLowerCase())) return;
+    if (seen.has(t)) return; seen.add(t); tokens.push(t);
+  });
+  return tokens;
+}
+// targets: [{key,name,sex,adult}] → [{token, status:'ok'|'multi'|'none', key, options}]
+function rmedMatchTokens(tokens, targets){
+  const tv = targets.map(t => ({ t, v: rmedNameVariants(t.name) }));
+  return tokens.map(token => {
+    const v = rmedNameVariants(token);
+    let hits = tv.filter(x => [...v].some(k => x.v.has(k))).map(x => x.t);
+    const adults = hits.filter(h => h.adult);
+    if (adults.length) hits = adults;
+    if (hits.length === 1) return { token, status:'ok', key:hits[0].key, options:hits };
+    if (hits.length > 1) return { token, status:'multi', key:'', options:hits };
+    return { token, status:'none', key:'', options:[] };
+  });
+}
+window.rmedParseTokens = rmedParseTokens; window.rmedMatchTokens = rmedMatchTokens;
+
+function rmedPasteTargets(){
+  const adultKeys = new Set([...(females||[]), ...(males||[])].filter(d=>d&&d.code).map(d=>d.code));
+  return getRoutineMedTargets().map(t => ({ ...t, adult: adultKeys.has(t.key) }));
+}
+window.openRmedPasteModal = function(){
+  const sel = document.getElementById('rmed-paste-med');
+  const keys = Object.keys(routineMeds||{});
+  if (!keys.length) { showToast('먼저 약품을 등록해주세요.'); return; }
+  sel.innerHTML = keys.map(k => `<option value="${esc(k)}">${esc(routineMeds[k].name)} (${routineMeds[k].intervalDays}일)</option>`).join('');
+  if (__currentRoutineMed && routineMeds[__currentRoutineMed]) sel.value = __currentRoutineMed;
+  document.getElementById('rmed-paste-date').value = rmedLocalToday();
+  document.getElementById('rmed-paste-preview').innerHTML = '';
+  document.getElementById('rmed-paste-save').style.display = 'none';
+  document.getElementById('rmed-paste-modal').classList.add('open');
+};
+window.closeRmedPasteModal = function(){ document.getElementById('rmed-paste-modal').classList.remove('open'); };
+
+let __rmedPasteRows = [];
+window.previewRmedPaste = function(){
+  const text = document.getElementById('rmed-paste-text').value;
+  const medNames = Object.values(routineMeds||{}).map(m=>m.name);
+  const tokens = rmedParseTokens(text, [...medNames, '접종', '투약', '구충', '완료']);
+  const wrap = document.getElementById('rmed-paste-preview');
+  const saveBtn = document.getElementById('rmed-paste-save');
+  if (!tokens.length) { wrap.innerHTML = '<div style="color:#bbb;text-align:center;padding:10px;">이름을 붙여넣어 주세요</div>'; saveBtn.style.display='none'; return; }
+  const targets = rmedPasteTargets();
+  __rmedPasteRows = rmedMatchTokens(tokens, targets);
+  const label = t => `${t.sex==='female'?'♀':t.sex==='male'?'♂':''} ${esc(t.name)}${t.adult?'':' (새끼)'}`;
+  const okN = __rmedPasteRows.filter(r=>r.status==='ok').length;
+  const badN = __rmedPasteRows.length - okN;
+  wrap.innerHTML = `<div style="font-size:12px;font-weight:700;margin-bottom:6px;color:${badN?'#C0392B':'#27AE60'}">${okN}마리 연결됨${badN?` · ${badN}개 확인 필요`:''}</div>` +
+    __rmedPasteRows.map((r,i) => {
+      if (r.status === 'ok') return `<div style="padding:5px 0;font-size:13px;border-bottom:1px solid #F1F5F9;">✅ ${esc(r.token)} → ${label(r.options[0])}</div>`;
+      const opts = (r.status==='multi' ? r.options : targets);
+      return `<div style="padding:5px 0;font-size:13px;border-bottom:1px solid #F1F5F9;">${r.status==='multi'?'❓':'⚠️'} ${esc(r.token)} → 
+        <select data-rmed-row="${i}" onchange="window.__rmedPasteRows[${i}].key=this.value" style="max-width:60%;">
+          <option value="">${r.status==='multi'?'누구인지 선택':'못 찾음 · 건너뛰기'}</option>
+          ${opts.map(t=>`<option value="${esc(t.key)}">${label(t)}</option>`).join('')}
+        </select></div>`;
+    }).join('');
+  window.__rmedPasteRows = __rmedPasteRows;
+  saveBtn.style.display = 'block';
+};
+window.saveRmedPaste = async function(){
+  const medKey = document.getElementById('rmed-paste-med').value;
+  const dateStr = document.getElementById('rmed-paste-date').value;
+  if (!medKey || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) { showToast('약품과 날짜를 확인해주세요.'); return; }
+  const keys = [...new Set((window.__rmedPasteRows||[]).map(r=>r.key).filter(Boolean))];
+  if (!keys.length) { showToast('저장할 아이가 없습니다.'); return; }
+  const log = routineMedLog[medKey] || {};
+  const ops = keys.filter(k => !log[`${k}_${dateStr}`]).map(k => fbSet(`routineMedLog/${medKey}/${k}_${dateStr}`, { dogKey:k, date:dateStr }));
+  const btn = document.getElementById('rmed-paste-save'); btn.disabled = true;
+  try { await Promise.all(ops); showToast(`✅ ${keys.length}마리 기록됐습니다.`); document.getElementById('rmed-paste-text').value=''; closeRmedPasteModal(); }
+  catch(e){ console.error(e); showToast('저장 중 오류가 났습니다. 다시 시도해주세요.'); }
+  finally { btn.disabled = false; }
+};
 
 window.saveRmedDayRecords = async function(){
   const medKey = __currentRoutineMed;
