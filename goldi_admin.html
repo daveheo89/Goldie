@@ -159,6 +159,7 @@ header{background:var(--br);padding:14px 20px;display:flex;align-items:center;ga
 .cal-chip.delivery { background:#EBF5FB; color:#2980B9; border:1px solid #AED6F1; }
 .cal-chip.care { background:#E8F8EF; color:#27AE60; border:1px solid #A8DDB9; }
 .cal-chip.homevisit { background:#E8F8EF; color:#27AE60; border:1px solid #A8DDB9; }
+.cal-chip.personal { background:#F1F5F9; color:#475569; border:1px solid #CBD5E1; }
 @media(max-width:560px){.fgrid{grid-template-columns:1fr}.tab-btn{padding:10px 14px;font-size:12px}.cal-cell{min-height:50px;padding:3px}.cal-day{font-size:11px}.cal-chip{font-size:8px;padding:1px 2px}}
 </style>
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
@@ -309,10 +310,12 @@ window.addEventListener('DOMContentLoaded', function(){
       <button class="status-opt" id="cal-filter-rsv" onclick="filterCalCategory('rsv')">🟡 방문 예약</button>
       <button class="status-opt" id="cal-filter-delivery" onclick="filterCalCategory('delivery')">🔵 자택 배송</button>
       <button class="status-opt" id="cal-filter-homevisit" onclick="filterCalCategory('homevisit')">🟢 골디 앰버서더</button>
+      <button class="status-opt" id="cal-filter-personal" onclick="filterCalCategory('personal')">⚪ 개인 일정</button>
     </div>
 
     <div style="display:flex; gap:6px; flex-wrap:wrap;">
       <button class="btn btn-gold btn-sm" onclick="openAddEventModal()">+ 일정 등록</button>
+      <button class="btn btn-gray btn-sm" onclick="openPersonalEventModal()">+ 개인 일정</button>
     </div>
   </div>
 
@@ -1823,6 +1826,14 @@ function startAdminCalendarListeners() {
     console.error('[schedules 구독 오류]:', error);
     if (typeof toast === 'function') toast('⚠️ 일정 데이터 연결 오류: ' + (error.code || error.message));
   });
+  // 개인 일정 (관리자 전용, 고객 일정과 분리 저장 · 구글 캘린더에는 올리지 않음)
+  onValue(ref(db, 'personalSchedules'), snap => {
+    window._personalSchedules = snap.val() || {};
+    renderCalendarEvents();
+  }, error => {
+    console.error('[personalSchedules 구독 오류]:', error);
+    window._personalSchedules = {};
+  });
   onValue(ref(db, 'deliveries'), snap => {
     const val = snap.val() || {};
     window._deliveries = val;
@@ -2086,6 +2097,24 @@ window.renderCalendarEvents = function() {
     });
   });
 
+  // 6. 개인 일정 (/personalSchedules)
+  Object.entries(window._personalSchedules || {}).forEach(([id, p]) => {
+    if (!p || !p.date) return;
+    mergedEvents.push({
+      id: `personal-${id}`,
+      dbKey: id,
+      dbPath: `personalSchedules/${id}`,
+      type: 'personal',
+      title: p.title || '개인 일정',
+      date: p.date,
+      time: p.allDay ? '' : (p.start || ''),
+      end: p.allDay ? '' : (p.end || ''),
+      allDay: !!p.allDay,
+      details: p.memo || '',
+      raw: p
+    });
+  });
+
   window._mergedEvents = mergedEvents;
   renderMonthlyGridCalendar();
 };
@@ -2112,9 +2141,10 @@ window.renderMonthlyGridCalendar = function() {
   const filter = window._calFilter;
   const filteredEvents = (window._mergedEvents || []).filter(e => {
     const type = e.type || 'rsv';
-    if (filter === 'rsv') return type === 'rsv';
-    if (filter === 'delivery') return type === 'delivery';
-    if (filter === 'homevisit') return type === 'homevisit';
+    if (filter === 'rsv') return type === 'rsv' || type === 'personal';
+    if (filter === 'delivery') return type === 'delivery' || type === 'personal';
+    if (filter === 'homevisit') return type === 'homevisit' || type === 'personal';
+    if (filter === 'personal') return type === 'personal';
     return true;
   });
 
@@ -2147,6 +2177,8 @@ window.renderMonthlyGridCalendar = function() {
       if (rsvCount > 0) chipsHtml += `<div class="cal-chip rsv">🟡 예약 ${rsvCount}</div>`;
       if (delCount > 0) chipsHtml += `<div class="cal-chip delivery">🔵 배송 ${delCount}</div>`;
       if (hvCount > 0) chipsHtml += `<div class="cal-chip homevisit">🟢 골디앰버서더 ${hvCount}</div>`;
+      const psCount = dayEvents.filter(e => e.type === 'personal').length;
+      if (psCount > 0) chipsHtml += `<div class="cal-chip personal">⚪ 개인 ${psCount}</div>`;
       chipsHtml += '</div>';
     }
 
@@ -2185,9 +2217,10 @@ window.renderSelectedDayEvents = function(dateStr) {
   const dayEvents = (window._mergedEvents || []).filter(e => {
     if (e.date !== dateStr) return false;
     const type = e.type || 'rsv';
-    if (filter === 'rsv') return type === 'rsv';
-    if (filter === 'delivery') return type === 'delivery';
-    if (filter === 'homevisit') return type === 'homevisit';
+    if (filter === 'rsv') return type === 'rsv' || type === 'personal';
+    if (filter === 'delivery') return type === 'delivery' || type === 'personal';
+    if (filter === 'homevisit') return type === 'homevisit' || type === 'personal';
+    if (filter === 'personal') return type === 'personal';
     return true;
   });
 
@@ -2202,6 +2235,24 @@ window.renderSelectedDayEvents = function(dateStr) {
 
   container.innerHTML = dayEvents.map(s => {
     const type = s.type || 'rsv';
+    if (type === 'personal') {
+      const when = s.allDay ? '종일' : [s.time, s.end].filter(Boolean).join(' ~ ') || '시간 미정';
+      return `
+      <div class="card" style="margin-bottom:10px; border-left:5px solid #94A3B8; background:#F8FAFC;">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:6px; flex-wrap:wrap; gap:6px;">
+          <div>
+            <span class="badge" style="background:#F1F5F9; color:#475569; border:1px solid #CBD5E1;">⚪ 개인 일정</span>
+            <span style="font-weight:800; font-size:15px; margin-left:8px;">${esc(s.title)}</span>
+          </div>
+          <span style="font-size:12px; color:var(--gray); font-weight:600;">📅 ${fmt(s.date)} ⏰ ${esc(when)}</span>
+        </div>
+        ${s.details ? `<div style="font-size:12px; color:var(--gray); margin-bottom:8px; word-break:break-all;">📝 ${esc(s.details)}</div>` : ''}
+        <div style="display:flex; gap:6px; justify-content:flex-end;">
+          <button class="btn btn-gold btn-sm" onclick="openPersonalEventModal('${s.dbKey}')">✏️ 수정</button>
+          <button class="btn btn-gray btn-sm" onclick="deletePersonalEvent('${s.dbKey}')" style="color:var(--red);">삭제</button>
+        </div>
+      </div>`;
+    }
     let catBadge = '';
     let isGCalSyncable = true;
 
@@ -2636,6 +2687,7 @@ window.saveEditCalendarEvent = async function(eventId) {
     toast('일자를 입력해주세요.');
     return;
   }
+  if (!confirmPersonalConflict(date, time, event.id)) return;
 
   try {
     const dbPath = event.dbPath;
@@ -2719,6 +2771,86 @@ window.saveEditCalendarEvent = async function(eventId) {
 
 
 
+
+// ── ⚪ 개인 일정: 관리자만 보는 일정, 고객 일정과 겹치면 경고 ──
+function psToMin(t){ const m=/^(\d{1,2}):(\d{2})/.exec(t||''); return m ? (+m[1])*60 + (+m[2]) : null; }
+// 두 일정이 겹치는지(앞뒤 여유 bufferMin 포함). 시간이 없는 쪽은 그날 전체로 본다.
+function psOverlap(aStart, aEnd, bStart, bEnd, bufferMin){
+  const as = psToMin(aStart), bs = psToMin(bStart);
+  if (as === null || bs === null) return true;
+  const ae = psToMin(aEnd) ?? as + 60, be = psToMin(bEnd) ?? bs + 60;
+  return as < be + bufferMin && bs < ae + bufferMin;
+}
+window.psOverlap = psOverlap;
+function personalConflicts(date, time){
+  return Object.values(window._personalSchedules || {}).filter(p => p && p.date === date &&
+    (p.allDay || psOverlap(time, '', p.start, p.end, 60)));
+}
+window.personalConflicts = personalConflicts;
+function confirmPersonalConflict(date, time){
+  const hits = personalConflicts(date, time);
+  if (!hits.length) return true;
+  const lines = hits.map(p => `· ${p.allDay ? '종일' : [p.start, p.end].filter(Boolean).join('~') || '시간 미정'} ${p.title || '개인 일정'}`).join('\n');
+  return confirm(`⚠️ 이날 개인 일정이 있어요.\n${lines}\n\n그래도 저장할까요?`);
+}
+window.confirmPersonalConflict = confirmPersonalConflict;
+
+window.openPersonalEventModal = function(key){
+  const p = key ? (window._personalSchedules || {})[key] || {} : {};
+  const date = p.date || window._selectedCalDateStr || new Date().toISOString().slice(0,10);
+  document.getElementById('modalTitle').textContent = key ? '⚪ 개인 일정 수정' : '⚪ 개인 일정 등록';
+  document.getElementById('modalBody').innerHTML = `
+    <div class="ffield" style="margin-bottom:12px;"><label>제목 *</label><input id="ps_title" value="${esc(p.title || '')}" placeholder="예: 병원, 가족 모임, 외출"></div>
+    <div class="ffield" style="margin-bottom:12px;"><label>날짜 *</label><input type="date" id="ps_date" value="${esc(date)}"></div>
+    <label style="display:flex; align-items:center; gap:8px; margin-bottom:12px; font-size:14px; font-weight:700;">
+      <input type="checkbox" id="ps_allday" ${p.allDay || !key ? 'checked' : ''} onchange="document.getElementById('ps_time_row').style.display=this.checked?'none':'flex'" style="width:18px;height:18px;"> 종일
+    </label>
+    <div id="ps_time_row" style="display:${p.allDay || !key ? 'none' : 'flex'}; gap:8px; margin-bottom:12px;">
+      <div class="ffield" style="flex:1;"><label>시작</label><input type="time" id="ps_start" value="${esc(p.start || '')}"></div>
+      <div class="ffield" style="flex:1;"><label>끝</label><input type="time" id="ps_end" value="${esc(p.end || '')}"></div>
+    </div>
+    <div class="ffield" style="margin-bottom:12px;"><label>메모 (선택)</label><textarea id="ps_memo" style="border:1.5px solid var(--gray-l); border-radius:7px; padding:10px; font-family:inherit; height:60px;">${esc(p.memo || '')}</textarea></div>
+    <div style="font-size:11px; color:var(--gray); margin-bottom:10px;">🔒 어드민에서만 보여요. 구글 캘린더·아침 메일·고객 화면에는 나가지 않아요.</div>
+    <div class="btn-row" style="margin-top:12px;">
+      <button class="btn btn-gray" onclick="closeModal()">취소</button>
+      <button class="btn btn-gold" onclick="savePersonalEvent(${key ? `'${key}'` : 'null'})">💾 저장</button>
+    </div>`;
+  document.getElementById('detailModal').classList.add('open');
+};
+
+window.savePersonalEvent = async function(key){
+  const title = (document.getElementById('ps_title').value || '').trim();
+  const date = document.getElementById('ps_date').value;
+  const allDay = document.getElementById('ps_allday').checked;
+  const start = allDay ? '' : (document.getElementById('ps_start').value || '');
+  const end = allDay ? '' : (document.getElementById('ps_end').value || '');
+  const memo = (document.getElementById('ps_memo').value || '').trim();
+  if (!title) { toast('제목을 입력해주세요.'); return; }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { toast('날짜를 입력해주세요.'); return; }
+  if (!allDay && !start) { toast('시작 시간을 입력하거나 종일로 체크해주세요.'); return; }
+  if (start && end && psToMin(end) <= psToMin(start)) { toast('끝 시간이 시작 시간보다 늦어야 해요.'); return; }
+  // 반대 방향: 같은 날 고객 일정과 겹치는지
+  const clash = (window._mergedEvents || []).filter(e => e.type !== 'personal' && e.date === date &&
+    ['rsv','delivery','homevisit'].includes(e.type) && (allDay || psOverlap(start, end, e.time, '', 60)));
+  if (clash.length && !confirm(`⚠️ 이날 손님 일정이 있어요.\n${clash.map(e => `· ${e.time || '시간 미정'} ${String(e.title||'').replace(/<[^>]*>/g,'')}`).join('\n')}\n\n그래도 저장할까요?`)) return;
+  const data = { title, date, allDay, start, end, memo, updated_at: new Date().toISOString() };
+  try {
+    if (key) await update(ref(db, `personalSchedules/${key}`), data);
+    else await fbPush(ref(db, 'personalSchedules'), { ...data, created_at: data.updated_at });
+    toast('⚪ 개인 일정이 저장됐어요.');
+    closeModal();
+    window._selectedCalDateStr = date;
+  } catch (e) {
+    console.error(e);
+    toast('⚠️ 저장 실패: ' + (e.code || e.message) + ' (Firebase 규칙에 personalSchedules 추가가 필요할 수 있어요)');
+  }
+};
+
+window.deletePersonalEvent = async function(key){
+  if (!key || !confirm('이 개인 일정을 삭제할까요?')) return;
+  try { await fbRemove(ref(db, `personalSchedules/${key}`)); toast('삭제했어요.'); }
+  catch (e) { toast('⚠️ 삭제 실패: ' + (e.code || e.message)); }
+};
 
 window.openAddEventModal = function() {
   const html = `
@@ -3036,6 +3168,7 @@ window.saveAddEvent = async function() {
     toast('날짜를 입력해주세요.');
     return;
   }
+  if (!confirmPersonalConflict(date, time, null)) return;
   if ((type === 'rsv' || type === 'homevisit') && !buyer_name) {
     toast('방문자 성명을 입력해주세요.');
     return;
