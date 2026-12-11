@@ -2278,6 +2278,7 @@ header p{color:rgba(255,255,255,.75);font-size:.78rem;margin-top:2px;}
           <button type="button" class="btn btn-sm hidden" id="kennel-map-save-btn" onclick="saveKennelLayout()">💾 저장</button>
           <button type="button" class="btn-outline btn-sm hidden" id="kennel-map-reset-btn" onclick="resetKennelLayout()">↺ 기본 배치로 초기화</button>
           <button type="button" class="btn-outline btn-sm" onclick="openMoveLogModal()">📋 이동 내역</button>
+          <button type="button" class="btn-outline btn-sm" onclick="openKennelNameModal()">🏷 견사 이름 관리</button>
         </div>
         <div id="kennel-map-hint" style="font-size:11px; color:var(--text-muted); margin-bottom:8px;"></div>
         <div id="kennel-map-canvas-outer" style="border:2px solid var(--border); border-radius:12px; background:var(--kennel-bg);">
@@ -3329,6 +3330,21 @@ header p{color:rgba(255,255,255,.75);font-size:.78rem;margin-top:2px;}
       </div>
     </div>
 
+    <!-- 견사 이름 관리 모달 -->
+    <div class="modal-overlay" id="kennel-name-modal" onclick="if(event.target===this)closeKennelNameModal()">
+      <div class="modal">
+        <div class="modal-header">
+          <h2>🏷 견사 이름 관리</h2>
+          <button class="modal-close" onclick="closeKennelNameModal()">✕</button>
+        </div>
+        <div style="font-size:12px; color:var(--text-muted); margin-bottom:10px; line-height:1.5;">
+          이름을 이미 있는 견사 이름으로 바꾸면 두 견사가 합쳐져요 (아이들도 함께 옮겨짐).<br>삭제는 아이가 없는 견사만 가능해요. 지난 이동 내역은 그대로 남아요.
+        </div>
+        <div id="kennel-name-list" style="max-height:48vh; overflow-y:auto; margin-bottom:10px;"></div>
+        <button type="button" class="btn-outline btn-sm" onclick="addKennelName()" style="width:100%;">＋ 견사 추가</button>
+      </div>
+    </div>
+
     <!-- 계보도 조상 선택 모달 -->
     <div class="modal-overlay" id="ancestor-picker-modal" onclick="handleAncestorPickerOverlay(event)">
       <div class="modal">
@@ -4095,7 +4111,8 @@ onAuthStateChanged(auth, (user) => {
 
 
 
-const KENNELS=['1번','2번','3번','4번','5번','6번','7번','8번','9번','10번','11번','12번','A1','A2','A3','B1','B2','B3','B4','보일러실','운동장1','운동장2','운동장3','운동장4'];
+const DEFAULT_KENNELS=['1번','2번','3번','4번','5번','6번','7번','8번','9번','10번','11번','12번','A1','A2','A3','B1','B2','B3','B4','보일러실','운동장1','운동장2','운동장3','운동장4'];
+let KENNELS=DEFAULT_KENNELS.slice(); // Firebase kennelList 가 있으면 그 목록으로 교체됨 (견사 이름 관리)
 
 
 
@@ -5088,6 +5105,23 @@ function startAllListeners(){
 
 
   // 견사 배치도
+
+  // 견사 이름 목록 (견사 이름 관리) — 없으면 기본 목록 사용
+  onValue(ref(db,'kennelList'), snap=>{
+    const v = snap.val();
+    const arr = Array.isArray(v) ? v.filter(x => typeof x === 'string' && x.trim()) : (v && typeof v === 'object' ? Object.values(v).filter(x => typeof x === 'string' && x.trim()) : []);
+    const next = arr.length ? arr : DEFAULT_KENNELS.slice();
+    if (JSON.stringify(next) === JSON.stringify(KENNELS)) return;
+    KENNELS = next;
+    try {
+      if (typeof renderDogs === 'function') renderDogs();
+      if (document.getElementById('tab-kennels') && !document.getElementById('tab-kennels').classList.contains('hidden')) {
+        if (typeof renderKennels === 'function') renderKennels();
+        if (typeof window.renderKennelMap === 'function' && !kennelMapEditMode) window.renderKennelMap();
+      }
+      if (document.getElementById('kennel-name-modal')?.classList.contains('open')) renderKennelNameList();
+    } catch (e) { console.warn('[kennelList render]', e); }
+  }, error => { console.warn('[kennelList]', error); });
 
   onValue(ref(db,'kennelLayout'), snap=>{
 
@@ -6834,6 +6868,103 @@ window.toggleKennelMapEdit = function() {
     ? '박스를 끌어서 옮기고, 우측 하단 동그란 점을 끌어서 크기를 조절하세요. 격자에 맞춰 자동으로 줄이 맞춰져요. 다 하시면 저장을 눌러주세요.'
     : '';
   window.renderKennelMap();
+};
+
+// ── 견사 이름 관리: 이름 변경 / 합치기 / 추가 / 삭제 ──
+function kennelNameInvalid(n){ return !n || n.length > 20 || /[.#$\[\]\/]/.test(n); }
+function dogsInKennel(name, includeArchived){ return allDogs(!!includeArchived).filter(d => d.kennel === name); }
+async function saveKennelListAndLayout(list, layout){
+  await fbSet('kennelList', list);
+  await set(ref(db, 'kennelLayout'), layout);
+  KENNELS = list.slice();
+  kennelLayout = { ...layout };
+}
+function renderKennelNameList(){
+  const wrap = document.getElementById('kennel-name-list');
+  if (!wrap) return;
+  wrap.innerHTML = KENNELS.map((k, i) => {
+    const n = dogsInKennel(k).length;
+    return `<div style="display:flex; align-items:center; gap:8px; padding:8px 4px; border-bottom:1px solid #F1F5F9;">
+      <div style="flex:1; font-size:14px; font-weight:700;">${esc(k)} <span style="font-size:11px; color:#94A3B8; font-weight:600;">${n ? n + '마리' : '비어 있음'}</span></div>
+      <button type="button" class="btn-outline btn-sm" style="width:auto; margin:0; padding:4px 10px;" onclick="renameKennelName(${i})">✏️ 이름</button>
+      <button type="button" class="btn-outline btn-sm" style="width:auto; margin:0; padding:4px 10px; ${n ? 'opacity:.4;' : ''}" onclick="deleteKennelName(${i})">🗑</button>
+    </div>`;
+  }).join('');
+}
+window.renderKennelNameList = renderKennelNameList;
+window.openKennelNameModal = function(){
+  if (kennelMapEditMode) { showToast('배치도 편집을 먼저 저장하거나 닫아주세요.'); return; }
+  renderKennelNameList();
+  document.getElementById('kennel-name-modal').classList.add('open');
+};
+window.closeKennelNameModal = function(){ document.getElementById('kennel-name-modal').classList.remove('open'); };
+
+window.renameKennelName = async function(i){
+  const oldName = KENNELS[i];
+  if (!oldName) return;
+  const input = prompt(`"${oldName}" 의 새 이름\n(이미 있는 견사 이름을 쓰면 그 견사로 합쳐집니다)`, oldName);
+  if (input === null) return;
+  const newName = input.trim();
+  if (newName === oldName) return;
+  if (kennelNameInvalid(newName)) { showToast('⚠ 이름을 확인해주세요 (20자 이내, . # $ [ ] / 제외)'); return; }
+  const isMerge = KENNELS.includes(newName);
+  const moving = dogsInKennel(oldName, true);
+  if (isMerge && !confirm(`"${oldName}"을(를) "${newName}"에 합칠까요?\n${moving.length}마리가 "${newName}"(으)로 옮겨지고 "${oldName}" 칸은 없어집니다.`)) return;
+  try {
+    const layout = getKennelLayout();
+    let list = KENNELS.slice();
+    if (isMerge) {
+      list = list.filter(k => k !== oldName);
+      delete layout[oldName];
+    } else {
+      list[i] = newName;
+      layout[newName] = layout[oldName];
+      delete layout[oldName];
+    }
+    await saveKennelListAndLayout(list, layout); // 목록 저장이 실패하면 아이들은 그대로 둠
+    await Promise.all(moving.map(d => fbUpdate(`${d.sex === 'female' ? 'females' : 'males'}/${d._key}`, { kennel: newName })));
+    showToast(isMerge ? `🏷 "${oldName}" → "${newName}" 합쳤어요 (${moving.length}마리)` : `🏷 "${oldName}" → "${newName}" 바꿨어요`);
+    renderKennelNameList();
+    if (typeof renderKennels === 'function') renderKennels();
+    if (typeof renderDogs === 'function') renderDogs();
+  } catch (e) {
+    console.error(e);
+    showToast('⚠ 저장 실패: ' + (e && e.message || e) + ' (Firebase 규칙에 kennelList 쓰기 권한이 필요할 수 있어요)');
+  }
+};
+
+window.deleteKennelName = async function(i){
+  const name = KENNELS[i];
+  if (!name) return;
+  const n = dogsInKennel(name).length;
+  if (n) { showToast(`⚠ "${name}"에 ${n}마리가 있어요. 먼저 다른 견사로 옮겨주세요.`); return; }
+  if (KENNELS.length <= 1) { showToast('⚠ 견사는 최소 1개 있어야 해요.'); return; }
+  if (!confirm(`"${name}" 견사를 삭제할까요?`)) return;
+  try {
+    const layout = getKennelLayout(); delete layout[name];
+    await saveKennelListAndLayout(KENNELS.filter(k => k !== name), layout);
+    showToast(`🗑 "${name}" 삭제했어요`);
+    renderKennelNameList();
+    if (typeof renderKennels === 'function') renderKennels();
+  } catch (e) { console.error(e); showToast('⚠ 저장 실패: ' + (e && e.message || e)); }
+};
+
+window.addKennelName = async function(){
+  const input = prompt('새 견사 이름');
+  if (input === null) return;
+  const name = input.trim();
+  if (kennelNameInvalid(name)) { showToast('⚠ 이름을 확인해주세요 (20자 이내, . # $ [ ] / 제외)'); return; }
+  if (KENNELS.includes(name)) { showToast('⚠ 이미 있는 이름이에요.'); return; }
+  try {
+    const list = KENNELS.concat(name);
+    const layout = getKennelLayout();
+    const maxY = Object.values(layout).reduce((m, b) => Math.max(m, (b.y||0) + (b.h||0)), 0);
+    layout[name] = { x: 20, y: maxY + 12, w: 90, h: 60 };
+    await saveKennelListAndLayout(list, layout);
+    showToast(`＋ "${name}" 추가했어요 (배치도에서 위치를 옮길 수 있어요)`);
+    renderKennelNameList();
+    if (typeof renderKennels === 'function') renderKennels();
+  } catch (e) { console.error(e); showToast('⚠ 저장 실패: ' + (e && e.message || e)); }
 };
 
 window.saveKennelLayout = async function() {
