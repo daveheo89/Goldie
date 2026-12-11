@@ -222,6 +222,7 @@ header{background:var(--br);padding:14px 20px;display:flex;align-items:center;ga
       <div class="fgrid">
         <div class="ffield"><label>성명 <span class="req">*</span></label><input id="b_name" placeholder="홍길동"></div>
         <div class="ffield"><label>연락처 <span class="req">*</span></label><input type="tel" id="b_phone" placeholder="010-0000-0000"></div>
+        <div class="ffield"><label>구매자 생년월일 <span class="req">*</span></label><input type="date" id="b_birth" max="9999-12-31"><span id="b_birth_note" style="display:none;font-size:11px;font-weight:700;margin-top:2px"></span></div>
         <div class="ffield fc1" style="grid-column:span 2">
           <label>주소 <span class="req">*</span></label>
           <div style="display:flex;gap:8px;margin-bottom:8px">
@@ -271,6 +272,12 @@ header{background:var(--br);padding:14px 20px;display:flex;align-items:center;ga
         <input type="checkbox" id="agreeDispute" style="width:20px; height:20px; margin-top:2px; cursor:pointer; flex-shrink:0;">
         <label for="agreeDispute" style="font-size:13px; font-weight:700; color:var(--br); cursor:pointer; line-height:1.5;">
           [필수] 본 계약서 제5조(품질 보증 및 분쟁 해결 조항) 및 제6조(소비자 분쟁해결 기준)의 내용을 충분히 숙지하였으며, 이에 적극 동의합니다.
+        </label>
+      </div>
+      <div style="display:flex; align-items:flex-start; gap:12px; margin-top:12px; padding-top:12px; border-top:1px dashed var(--gold);">
+        <input type="checkbox" id="agreeAdult" style="width:20px; height:20px; margin-top:2px; cursor:pointer; flex-shrink:0;">
+        <label for="agreeAdult" style="font-size:13px; font-weight:700; color:var(--br); cursor:pointer; line-height:1.5;">
+          [필수] 본인은 만 19세 이상 성인이며, 입력한 정보가 사실임을 확인합니다. 허위 기재로 발생하는 모든 책임은 본인에게 있습니다.
         </label>
       </div>
     </div>
@@ -581,6 +588,7 @@ function revealCompletedContract(contract){
   G.price = contract.price || G.price;
   G.saledate = contract.saledate || G.saledate;
   G.memo = contract.special_memo || G.memo;
+  window._loadedAdultVerified = !!contract.adult_verified;
 
   document.getElementById('b_name').value = contract.buyer_name || '';
   document.getElementById('b_phone').value = contract.buyer_phone || '';
@@ -777,6 +785,33 @@ window.searchAddress=()=>{
   }).open();
 };
 
+// ── 만 나이 계산 (성인 확인용)
+function calcKoreanAge(birthStr, todayDate){
+  const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(birthStr||'');
+  if(!m) return null;
+  const y=+m[1], mo=+m[2], d=+m[3];
+  const t=todayDate||new Date();
+  if(y<1900) return null;
+  let age=t.getFullYear()-y;
+  const tm=t.getMonth()+1, td=t.getDate();
+  if(tm<mo || (tm===mo && td<d)) age--;
+  return age;
+}
+window.calcKoreanAge=calcKoreanAge;
+window.ADULT_AGE=19;
+(function(){
+  const el=document.getElementById('b_birth');
+  if(!el) return;
+  el.addEventListener('change',()=>{
+    const note=document.getElementById('b_birth_note');
+    const age=calcKoreanAge(el.value);
+    if(age===null){note.style.display='none';return;}
+    note.style.display='block';
+    if(age<window.ADULT_AGE){note.style.color='#C0392B';note.textContent='만 19세 미만은 분양 계약을 진행할 수 없습니다.';}
+    else{note.style.color='#27AE60';note.textContent='✓ 성인 확인';}
+  });
+})();
+
 // ── STEP2: 계약서 미리보기 생성
 window.goStep2=(isCompletedLoad)=>{
   if(!isCompletedLoad && (window._alreadyCompleted || window._isDuplicate)){
@@ -794,6 +829,9 @@ window.goStep2=(isCompletedLoad)=>{
     if(!name||!phone||!payment||!addr){toast('성명, 연락처, 주소, 결제방법은 필수입니다.');return;}
     const phoneRegex=/^01[0-9]-?[0-9]{3,4}-?[0-9]{4}$/;
     if(!phoneRegex.test(phone)){toast('연락처 형식이 올바르지 않습니다. (예: 010-1234-5678)');return;}
+    const bAge=calcKoreanAge(document.getElementById('b_birth').value);
+    if(bAge===null){toast('구매자 생년월일을 입력해주세요.');return;}
+    if(bAge<window.ADULT_AGE){toast('⚠ 만 19세 미만은 분양 계약을 진행할 수 없습니다.');return;}
   }
 
   const deposit=document.getElementById('b_deposit').value;
@@ -876,6 +914,7 @@ window.goStep2=(isCompletedLoad)=>{
 <table class="cv-table cv-table-kv">
   <tr><th>성명</th><td>${esc(name)} <span style="font-size:10px;color:#888">(서명란 참조)</span></td><th>연락처</th><td>${esc(phone)}</td></tr>
   <tr><th>주소</th><td colspan="3">${esc(fullAddr||'—')}</td></tr>
+  ${(!isCompletedLoad || window._loadedAdultVerified) ? '<tr><th>성인 확인</th><td colspan="3">만 19세 이상 확인 완료 (구매자 본인 확인 동의)</td></tr>' : ''}
 </table>
 
 ${specialMemoSection}
@@ -1034,6 +1073,10 @@ window.goStep3=()=>{
     toast('⚠ 분쟁 해결 및 품질 보증 조항 필수 동의 체크박스를 선택해주세요.');
     return;
   }
+  if(!document.getElementById('agreeAdult').checked){
+    toast('⚠ 만 19세 이상 성인 확인 체크박스를 선택해주세요.');
+    return;
+  }
   goStep(3);
   setTimeout(window.resizeCanvas, 50); // DOM 렌더링 이후 안전하게 캔버스 리사이즈 트리거
 };
@@ -1043,6 +1086,13 @@ window.submitContract=async()=>{
   // 이중 제출 방지
   const submitBtn=document.querySelector('#step3 .btn-gold');
   if(submitBtn.disabled) return;
+  {
+    const sAge=calcKoreanAge(document.getElementById('b_birth').value);
+    if(sAge===null||sAge<window.ADULT_AGE||!document.getElementById('agreeAdult').checked){
+      toast('⚠ 성인 확인이 완료되지 않았습니다. 1단계부터 다시 확인해주세요.');
+      return;
+    }
+  }
 
   // 서명 체크 (빈 캔버스 확인)
   const imgData=canvas.toDataURL();
@@ -1161,6 +1211,8 @@ window.submitContract=async()=>{
     signature_memo:memoImgData,
     pdf_document:  pdfBase64,
     status:       '분양 완료',
+    adult_verified:    true,
+    adult_verified_at: new Date().toISOString(),
     created_at:    new Date().toISOString()
   };
 
