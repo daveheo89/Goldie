@@ -2140,7 +2140,7 @@ header p{color:rgba(255,255,255,.75);font-size:.78rem;margin-top:2px;}
 
 
 
-    <div class="tab" onclick="showTab('delivery')">🗂️ 관리센터</div>
+    <div class="tab" onclick="showTab('delivery')" style="display:none">🗂️ 관리센터</div><!-- 2026-12-11 숨김: 배송은 어드민, 캘린더는 앱스크립트로 일원화 -->
 
 
 
@@ -2169,6 +2169,47 @@ header p{color:rgba(255,255,255,.75);font-size:.78rem;margin-top:2px;}
       <div class="sec-title">☀️ 오늘의 할 일</div>
 
       <div id="today-dashboard-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-bottom:16px;"></div>
+
+      <div style="margin-top:24px;">
+      <div id="gcal-panel" style="background:#fff;border:1.5px solid #E2E8F0;border-radius:10px;padding:14px;margin-bottom:14px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+          <div>
+            <div style="font-size:13px;font-weight:800;color:#334155;margin-bottom:2px;">🔗 구글 연결 (데이터 백업용)</div>
+            <div style="font-size:11px;color:#64748B;margin-bottom:2px;">구글 앱스크립트가 4시간마다 자동으로 '골디쉼터' 캘린더를 동기화합니다. 여기서 따로 동기화 버튼을 누르실 필요는 없어요.</div>
+            <div style="font-size:11px;color:#94A3B8;" id="gcal-status-text">구글 계정에 연결하면 데이터 백업 기능을 이용할 수 있습니다.</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <div id="gcal-user-info" style="display:none;font-size:11px;font-weight:700;color:#27AE60;padding:4px 10px;background:#E8F8EF;border-radius:12px;border:1px solid #A8DDB9;"></div>
+            <button class="btn btn-outline btn-sm" id="gcal-connect-btn" onclick="connectGoogleCalendar()" style="margin:0;width:auto;">🔗 구글 연결 (백업용)</button>
+            <button class="btn btn-outline btn-sm" id="gcal-disconnect-btn" onclick="disconnectGoogleCalendar()" style="margin:0;width:auto;display:none;font-size:11px;color:#E74C3C;">연결 해제</button>
+          </div>
+        </div>
+        <div id="gcal-progress" style="display:none;margin-top:12px;">
+          <div style="font-size:12px;font-weight:700;color:#334155;margin-bottom:6px;" id="gcal-progress-text">동기화 중...</div>
+          <div style="background:#F1F5F9;border-radius:99px;height:6px;overflow:hidden;">
+            <div id="gcal-progress-bar" style="background:linear-gradient(90deg,#C8931A,#27AE60);height:100%;width:0%;transition:width .3s;border-radius:99px;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="backup-panel" style="background:#fff;border:1.5px solid #E2E8F0;border-radius:10px;padding:14px;margin-bottom:14px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+          <div>
+            <div style="font-size:13px;font-weight:800;color:#334155;margin-bottom:2px;">💾 데이터 백업 (구글 드라이브)</div>
+            <div style="font-size:11px;color:#64748B;" id="backup-status-text">구글 연결 후 이용 가능합니다. 연결 시 7일이 지났다면 자동으로 1회 백업됩니다.</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <button class="btn btn-gold btn-sm" id="backup-run-btn" onclick="runManualBackup()" style="margin:0;width:auto;display:none;">💾 지금 바로 백업하기</button>
+          </div>
+        </div>
+        <div id="backup-progress" style="display:none;margin-top:12px;">
+          <div style="font-size:12px;font-weight:700;color:#334155;margin-bottom:6px;" id="backup-progress-text">백업 중...</div>
+          <div style="background:#F1F5F9;border-radius:99px;height:6px;overflow:hidden;">
+            <div id="backup-progress-bar" style="background:linear-gradient(90deg,#4285F4,#34A853);height:100%;width:0%;transition:width .3s;border-radius:99px;"></div>
+          </div>
+        </div>
+      </div>
+      </div>
 
     </div>
 
@@ -2365,44 +2406,6 @@ header p{color:rgba(255,255,255,.75);font-size:.78rem;margin-top:2px;}
 
 
       
-      <div id="gcal-panel" style="background:#fff;border:1.5px solid #E2E8F0;border-radius:10px;padding:14px;margin-bottom:14px;">
-        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
-          <div>
-            <div style="font-size:13px;font-weight:800;color:#334155;margin-bottom:2px;">📅 방역·치료·정기투약 캘린더 자동화</div>
-            <div style="font-size:11px;color:#64748B;margin-bottom:2px;">구글 앱스크립트가 4시간마다 자동으로 '골디쉼터' 캘린더를 동기화합니다. 여기서 따로 동기화 버튼을 누르실 필요는 없어요.</div>
-            <div style="font-size:11px;color:#94A3B8;" id="gcal-status-text">구글 계정에 연결하면 데이터 백업 기능을 이용할 수 있습니다.</div>
-          </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-            <div id="gcal-user-info" style="display:none;font-size:11px;font-weight:700;color:#27AE60;padding:4px 10px;background:#E8F8EF;border-radius:12px;border:1px solid #A8DDB9;"></div>
-            <button class="btn btn-outline btn-sm" id="gcal-connect-btn" onclick="connectGoogleCalendar()" style="margin:0;width:auto;">🔗 구글 연결 (백업용)</button>
-            <button class="btn btn-outline btn-sm" id="gcal-disconnect-btn" onclick="disconnectGoogleCalendar()" style="margin:0;width:auto;display:none;font-size:11px;color:#E74C3C;">연결 해제</button>
-          </div>
-        </div>
-        <div id="gcal-progress" style="display:none;margin-top:12px;">
-          <div style="font-size:12px;font-weight:700;color:#334155;margin-bottom:6px;" id="gcal-progress-text">동기화 중...</div>
-          <div style="background:#F1F5F9;border-radius:99px;height:6px;overflow:hidden;">
-            <div id="gcal-progress-bar" style="background:linear-gradient(90deg,#C8931A,#27AE60);height:100%;width:0%;transition:width .3s;border-radius:99px;"></div>
-          </div>
-        </div>
-      </div>
-
-      <div id="backup-panel" style="background:#fff;border:1.5px solid #E2E8F0;border-radius:10px;padding:14px;margin-bottom:14px;">
-        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
-          <div>
-            <div style="font-size:13px;font-weight:800;color:#334155;margin-bottom:2px;">💾 데이터 백업 (구글 드라이브)</div>
-            <div style="font-size:11px;color:#64748B;" id="backup-status-text">구글 연결 후 이용 가능합니다. 연결 시 7일이 지났다면 자동으로 1회 백업됩니다.</div>
-          </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-            <button class="btn btn-gold btn-sm" id="backup-run-btn" onclick="runManualBackup()" style="margin:0;width:auto;display:none;">💾 지금 바로 백업하기</button>
-          </div>
-        </div>
-        <div id="backup-progress" style="display:none;margin-top:12px;">
-          <div style="font-size:12px;font-weight:700;color:#334155;margin-bottom:6px;" id="backup-progress-text">백업 중...</div>
-          <div style="background:#F1F5F9;border-radius:99px;height:6px;overflow:hidden;">
-            <div id="backup-progress-bar" style="background:linear-gradient(90deg,#4285F4,#34A853);height:100%;width:0%;transition:width .3s;border-radius:99px;"></div>
-          </div>
-        </div>
-      </div>
 </div>
 
 
@@ -14986,7 +14989,7 @@ window.addPuppyMedia = async function(e, litterKey, puppyId, mediaType) {
 (function setupUiStateRestore(){
   const KEY = 'goldie_ui_state_farm_v1';
   const MAX_AGE_MS = 30 * 60 * 1000;
-  const TABS = ['today','dogs','kennels','breeding','puppies','delivery','treatment','pedigree'];
+  const TABS = ['today','dogs','kennels','breeding','puppies','treatment','pedigree'];
   const ym = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
   const parseYm = s => {
     const m = /^(\d{4})-(\d{2})$/.exec(String(s||''));
