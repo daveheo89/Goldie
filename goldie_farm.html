@@ -9379,13 +9379,13 @@ function cleanupOldMoveLogEntries(){
 // 지금 보호소에 있는 대상만 뽑음: 성견 전체 + (분양완료/승격 안 된) 새끼 전체
 function getRoutineMedTargets(){
   const targets = [];
-  (females||[]).forEach(d => {
-    if (!d || !d.code) return;
-    targets.push({ key: d.code, name: typeof kennelDogDisplayName === 'function' ? kennelDogDisplayName(d) : (d.name||d.code), sex:'female' });
-  });
-  (males||[]).forEach(d => {
-    if (!d || !d.code) return;
-    targets.push({ key: d.code, name: typeof kennelDogDisplayName === 'function' ? kennelDogDisplayName(d) : (d.name||d.code), sex:'male' });
+  // 개체 탭과 같은 기준: 보관된 아이 제외(allDogs), 이름·코드에 "폐사"가 있으면 제외.
+  // 코드가 비어 있는 아이도 포함 — 이때는 개체 고유키(_key)로 기록한다.
+  allDogs(false).forEach(d => {
+    if (!d || (!d.code && !d._key)) return;
+    if (/폐사/.test(String(d.name||'')) || /폐사/.test(String(d.code||''))) return;
+    const name = d.name || (d.code ? (typeof kennelDogDisplayName === 'function' ? kennelDogDisplayName(d) : d.code) : '이름 없음');
+    targets.push({ key: d.code || d._key, name, sex: d.sex, adult: true });
   });
   (litters||[]).forEach(lt => {
     const puppies = lt.puppies || {};
@@ -9721,8 +9721,7 @@ function rmedMatchTokens(tokens, targets){
 window.rmedParseTokens = rmedParseTokens; window.rmedMatchTokens = rmedMatchTokens;
 
 function rmedPasteTargets(){
-  const adultKeys = new Set([...(females||[]), ...(males||[])].filter(d=>d&&d.code).map(d=>d.code));
-  return getRoutineMedTargets().map(t => ({ ...t, adult: adultKeys.has(t.key) }));
+  return getRoutineMedTargets().map(t => ({ ...t, adult: !!t.adult }));
 }
 window.openRmedPasteModal = function(){
   const sel = document.getElementById('rmed-paste-med');
