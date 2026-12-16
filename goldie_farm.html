@@ -4920,6 +4920,7 @@ function startAllListeners(){
     }
 
     saveLocalCache('litters', litters);
+    refreshDogDetailIfOpen();
 
     __liveArrived.litters = true;
 
@@ -4991,6 +4992,7 @@ function startAllListeners(){
 
 
     saveLocalCache('breeding', breedingRecords);
+    refreshDogDetailIfOpen();
 
 
 
@@ -5775,16 +5777,19 @@ function dogBreedingSummary(dog) {
   if (out.lastBirth) {
     const est = shift(out.lastBirth, -63);
     const linked = latest && findBornLitter(latest) && lastLt && findBornLitter(latest)._key === lastLt._key;
-    if (!linked && est > out.lastFirst) {
+    if (!recs.length && !linked && est > out.lastFirst) {
       out.lastFirst = out.lastLast = est; out.estimated = true; latest = null;
       out.partner = lastLt ? partnerOf(lastLt.femaleCode, lastLt.maleCode) : '';
     }
   }
-  if (!out.lastFirst && isF && /^\d{4}-\d{2}-\d{2}$/.test(dog.breeding || '')) { out.lastFirst = out.lastLast = dog.breeding; out.partner = dog.mateCode || ''; }
+  const manualMating = isF && /^\d{4}-\d{2}-\d{2}$/.test(dog.breeding || '') ? dog.breeding : '';
+  if (!recs.length && manualMating && manualMating > out.lastFirst) { out.lastFirst = out.lastLast = manualMating; out.estimated = false; out.partner = dog.mateCode ? (getSireInfo(dog.mateCode).name || dog.mateCode) : ''; }
+  const manualPregnant = isF && !recs.length && /^\d{4}-\d{2}-\d{2}$/.test(dog.dueDate || '') && (!out.lastBirth || out.lastBirth < dog.dueDate) ? dog.dueDate : '';
   if (out.lastFirst) { out.nextDate = shift(out.lastFirst, 180); out.nextDays = daysFrom(out.nextDate); }
   if (isF) {
     const pregnant = latest && !latest.fail && !findBornLitter(latest) && latest.dueDate;
     if (dogInfertileRecords(dog).length) { out.status = '⛔ 불임'; out.statusColor = '#C0392B'; }
+    else if (manualPregnant && daysFrom(manualPregnant) >= 0) { out.status = `🤰 임신 중 · D-${daysFrom(manualPregnant)} (예정 ${fmtDate(manualPregnant).slice(2)})`; out.statusColor = '#2980B9'; }
     else if (pregnant && daysFrom(latest.dueDate) >= 0) { out.status = `🤰 임신 중 · D-${daysFrom(latest.dueDate)} (예정 ${fmtDate(latest.dueDate).slice(2)})`; out.statusColor = '#2980B9'; }
     else if (pregnant) { out.status = `⚠️ 출산 확인 필요 (예정 ${fmtDate(latest.dueDate).slice(2)})`; out.statusColor = '#E67E22'; }
     else if (!out.lastFirst) { out.status = '기록 없음'; out.statusColor = '#94A3B8'; }
@@ -6223,6 +6228,16 @@ function renderDogsActual(){
 
 
 
+// 번식·출산 기록이 늦게 도착하거나 바뀌면 열려 있는 개체 상세를 다시 그림 (스크롤 이동 없이)
+function refreshDogDetailIfOpen(){
+  try{
+    const panel=document.getElementById('dog-detail');
+    if(!selectedDog||!panel||!panel.classList.contains('show')) return;
+    window.__noDogDetailScroll=true; selectDog(selectedDog._key);
+  }catch(e){ console.warn('[dog detail refresh]',e); }
+  finally{ window.__noDogDetailScroll=false; }
+}
+window.refreshDogDetailIfOpen=refreshDogDetailIfOpen;
 function selectDog(key){
 
 
@@ -6316,7 +6331,7 @@ function selectDog(key){
 
 
 
-  panel.scrollIntoView({behavior:'smooth',block:'nearest'});
+  if(!window.__noDogDetailScroll) panel.scrollIntoView({behavior:'smooth',block:'nearest'});
 
 
 
