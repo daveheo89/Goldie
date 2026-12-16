@@ -3713,6 +3713,39 @@ header p{color:rgba(255,255,255,.75);font-size:.78rem;margin-top:2px;}
   </div>
 
   <!-- 번식 기록 → 출산 완료 처리 모달 (새끼 탭 출산 기록 자동 생성) -->
+  <div class="modal-overlay" id="breeding-fail-modal" onclick="if(event.target===this)closeBreedingFailModal()">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="bfm-title">🚫 미출산 처리</h2>
+        <button class="modal-close" onclick="closeBreedingFailModal()">✕</button>
+      </div>
+      <div class="form-group">
+        <label>결과</label>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="btn-outline btn-sm bfm-type" data-v="notPregnant" style="width:auto; margin:0;" onclick="selectBreedingFailType('notPregnant')">불발 (이번만 임신 안 됨·유산)</button>
+          <button type="button" class="btn-outline btn-sm bfm-type" data-v="infertile" style="width:auto; margin:0;" onclick="selectBreedingFailType('infertile')">⛔ 불임</button>
+        </div>
+      </div>
+      <div class="form-group" id="bfm-who-wrap" style="display:none;">
+        <label>불임 대상</label>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="btn-outline btn-sm bfm-who" data-v="female" style="width:auto; margin:0;" onclick="selectBreedingFailWho('female')">모견</button>
+          <button type="button" class="btn-outline btn-sm bfm-who" data-v="male" style="width:auto; margin:0;" onclick="selectBreedingFailWho('male')">부견</button>
+          <button type="button" class="btn-outline btn-sm bfm-who" data-v="both" style="width:auto; margin:0;" onclick="selectBreedingFailWho('both')">둘 다 확인 필요</button>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>처리 날짜</label>
+        <input type="date" id="bfm-date">
+      </div>
+      <div class="form-group">
+        <label>메모 (선택)</label>
+        <textarea id="bfm-memo" rows="2" placeholder="예: 초음파 확인 결과 미임신" style="width:100%;box-sizing:border-box;"></textarea>
+      </div>
+      <button type="button" class="btn" onclick="saveBreedingFail()">저장</button>
+    </div>
+  </div>
+
   <div class="modal-overlay" id="birth-complete-modal" onclick="handleBirthCompleteOverlay(event)">
     <div class="modal">
       <div class="modal-header">
@@ -6205,7 +6238,7 @@ function selectDog(key){
 
 
 
-      <div style="flex:1;"><div style="font-size:1rem;font-weight:900;color:var(--brown);margin-bottom:4px;">${dog.sex==='female'?'🐕‍🦺 모견':'🐕 부견'} ${esc(dog.code)}${dog.name ? ' · ' + esc(dog.name) : ''}</div>${dog.archived?`<div style="font-size:11px; color:#E67E22; font-weight:700;">🗂 보관됨${dog.archived_date?' · '+fmtDate(dog.archived_date):''}${dog.archived_reason?' · '+esc(dog.archived_reason):''}</div>`:''}</div>
+      <div style="flex:1;"><div style="font-size:1rem;font-weight:900;color:var(--brown);margin-bottom:4px;">${dog.sex==='female'?'🐕‍🦺 모견':'🐕 부견'} ${esc(dog.code)}${dog.name ? ' · ' + esc(dog.name) : ''}</div>${dogInfertileRecords(dog).length?`<div style="font-size:11px; color:#C0392B; font-weight:800;">⛔ 불임 (${dogInfertileRecords(dog).length}회)</div>`:''}${dog.archived?`<div style="font-size:11px; color:#E67E22; font-weight:700;">🗂 보관됨${dog.archived_date?' · '+fmtDate(dog.archived_date):''}${dog.archived_reason?' · '+esc(dog.archived_reason):''}</div>`:''}</div>
 
 
 
@@ -6252,10 +6285,12 @@ function selectDog(key){
 
       <div class="info-item"><div class="label">출산 예정일</div><div class="value">${dueTxt}</div></div>`:''}
       ${(()=>{ const b=dogBreedingSummary(dog); const isF=dog.sex==='female';
-        const cell=(label,val,style)=>`<div class="info-item"><div class="label">${label}</div><div class="value"${style?` style="${style}"`:''}>${val}</div></div>`;
+        const cell=(label,val,style)=>`<div class="info-item"><div class="label">${label}</div><div class="value"${style?` style="${style}"`:''}>${val}</div></div>
+    ${buildBreedingHistoryTable(dog)}`;
         let h=cell('마지막 교배 (첫 교배일)', b.lastFirst ? fmtDate(b.lastFirst) + (b.lastLast && b.lastLast!==b.lastFirst ? ` <span style="font-size:11px;color:#94A3B8;">~${fmtDate(b.lastLast).slice(5)}</span>` : '') : '-');
         h+=cell(isF?'마지막 출산일':'마지막 자견 출산', b.lastBirth ? `${fmtDate(b.lastBirth)}${b.lastBirthCount?` (${b.lastBirthCount}마리)`:''}` : '-');
-        if(isF){ if(!b.lastFirst) h+=cell('다음 교배 가능 (+180일)','-');
+        if(isF && dogInfertileRecords(dog).length){ h+=cell('다음 교배 가능 (+180일)','⛔ 불임','color:#C0392B;'); }
+        else if(isF){ if(!b.lastFirst) h+=cell('다음 교배 가능 (+180일)','-');
           else if(b.nextDays>0) h+=cell('다음 교배 가능 (+180일)', `${fmtDate(b.nextDate)} (D-${b.nextDays})`, 'color:#E67E22;');
           else h+=cell('다음 교배 가능 (+180일)', `✅ 교배 가능 (180일 경과)`, 'color:#27AE60;'); }
         return h; })()}
@@ -7359,7 +7394,7 @@ function renderBreeding(){
 
 
 
-  sorted.forEach(b=>{
+  sorted.filter(b=>!b.fail).forEach(b=>{
 
 
 
@@ -7538,7 +7573,8 @@ function renderBreeding(){
               <button class="btn-outline btn-sm" style="width:auto; margin:0;" onclick="event.stopPropagation(); openBirthCompleteModal('${b._key}')">✏️ 출산일 수정</button>
             </div>`;
           })() : `<div style="font-size:12px; color:#64748B; margin-bottom:10px;">출산일과 수컷·암컷 마릿수를 입력하면 새끼 탭에 자동 등록되고, 백신·구충 일정이 함께 잡혀요.</div>
-            <button class="btn btn-sm" style="width:auto; margin:0;" onclick="event.stopPropagation(); openBirthCompleteModal('${b._key}')">🍼 출산 완료 처리</button>`}
+            <div style="display:flex; gap:8px; flex-wrap:wrap;"><button class="btn btn-sm" style="width:auto; margin:0;" onclick="event.stopPropagation(); openBirthCompleteModal('${b._key}')">🍼 출산 완료 처리</button>
+            <button class="btn-outline btn-sm" style="width:auto; margin:0; color:#C0392B; border-color:#F5B7B1;" onclick="event.stopPropagation(); openBreedingFailModal('${b._key}')">🚫 미출산 처리</button></div>`}
         </div>
 
         <div class="bd-photos-section">
@@ -7609,6 +7645,7 @@ function renderBreeding(){
 
 
 
+  renderBreedingFailSections(list, sorted);
 }
 
 
@@ -8212,6 +8249,138 @@ function calcLitterSchedule(birthA, birthB){
   };
 }
 // 번식 기록에 연결된 출산 기록(litter). 새끼 탭에서 삭제됐으면 null → 다시 출산 완료 처리 가능
+// ── 🚫 미출산(불발·불임) 처리 ──
+// breeding/{key}/fail = { type:'notPregnant'|'infertile', who:'female'|'male'|'both', date, memo }
+let _bfmKey=null, _bfmType='notPregnant', _bfmWho='female';
+function localTodayStr(){ return new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10); }
+window.openBreedingFailModal=function(key){
+  const b=breedingRecords.find(r=>r._key===key); if(!b) return;
+  _bfmKey=key;
+  const f=b.fail||{};
+  document.getElementById('bfm-title').textContent=`🚫 미출산 처리 — ${b.femaleCode?getMotherInfo(b.femaleCode).name:'?'} × ${b.maleCode?getSireInfo(b.maleCode).name:'?'}`;
+  document.getElementById('bfm-date').value=f.date||localTodayStr();
+  document.getElementById('bfm-memo').value=f.memo||'';
+  selectBreedingFailType(f.type||'notPregnant');
+  selectBreedingFailWho(f.who||'female');
+  document.getElementById('breeding-fail-modal').classList.add('open');
+};
+window.closeBreedingFailModal=function(){ document.getElementById('breeding-fail-modal').classList.remove('open'); };
+window.selectBreedingFailType=function(v){
+  _bfmType=v;
+  document.querySelectorAll('.bfm-type').forEach(el=>{ const on=el.dataset.v===v; el.style.background=on?'var(--brown)':''; el.style.color=on?'#fff':''; });
+  document.getElementById('bfm-who-wrap').style.display=v==='infertile'?'block':'none';
+};
+window.selectBreedingFailWho=function(v){
+  _bfmWho=v;
+  document.querySelectorAll('.bfm-who').forEach(el=>{ const on=el.dataset.v===v; el.style.background=on?'var(--brown)':''; el.style.color=on?'#fff':''; });
+};
+window.saveBreedingFail=async function(){
+  const b=breedingRecords.find(r=>r._key===_bfmKey); if(!b) return;
+  const date=document.getElementById('bfm-date').value;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){ showToast('처리 날짜를 입력해주세요'); return; }
+  if(findBornLitter(b)){ showToast('이미 출산 완료된 기록이에요'); return; }
+  const fail={ type:_bfmType, who:_bfmType==='infertile'?_bfmWho:null, date, memo:(document.getElementById('bfm-memo').value||'').trim() };
+  try{
+    await fbUpdate(`breeding/${b._key}`,{fail});
+    b.fail=fail;
+    closeBreedingFailModal();
+    showToast(_bfmType==='infertile'?'⛔ 불임으로 처리했어요':'🚫 불발로 처리했어요');
+    renderBreeding();
+  }catch(e){ console.error(e); showToast('저장 실패: '+(e.code||e.message)); }
+};
+window.undoBreedingFail=async function(key){
+  const b=breedingRecords.find(r=>r._key===key); if(!b) return;
+  if(!confirm('미출산 처리를 되돌려 진행 중으로 돌릴까요?')) return;
+  try{ await fbUpdate(`breeding/${key}`,{fail:null}); delete b.fail; showToast('↩ 되돌렸어요'); renderBreeding(); }
+  catch(e){ showToast('되돌리기 실패: '+(e.code||e.message)); }
+};
+function breedingFirstDate(b){
+  const raw=Array.isArray(b.matingDates)?b.matingDates:(b.matingDates&&typeof b.matingDates==='object'?Object.values(b.matingDates):[]);
+  const ds=(raw.length?raw:[b.matingDate]).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d||'')).sort();
+  return ds[0]||'';
+}
+// 개체를 대상으로 한 불임 처리 기록
+function dogInfertileRecords(dog){
+  if(!dog||!dog.code) return [];
+  return breedingRecords.filter(b=>b.fail&&b.fail.type==='infertile'&&(
+    (dog.sex==='female'&&b.femaleCode===dog.code&&(b.fail.who==='female'||b.fail.who==='both'))||
+    (dog.sex==='male'&&b.maleCode===dog.code&&(b.fail.who==='male'||b.fail.who==='both'))));
+}
+window.dogInfertileRecords=dogInfertileRecords;
+function renderBreedingFailSections(list, sorted){
+  const failed=sorted.filter(b=>b.fail).sort((a,z)=>(z.fail.date||'').localeCompare(a.fail.date||''));
+  const name=b=>`${b.femaleCode?esc(getMotherInfo(b.femaleCode).name):'?'} × ${b.maleCode?esc(getSireInfo(b.maleCode).name):'?'}`;
+  const whoTxt={female:'모견',male:'부견',both:'둘 다 확인 필요'};
+  const box=document.createElement('details');
+  box.style.cssText='margin-top:16px; background:#fff; border:1px solid #F1F5F9; border-radius:12px; padding:10px 12px;';
+  box.innerHTML=`<summary style="font-weight:800; cursor:pointer; color:#7F8C8D;">🚫 미출산 기록 (${failed.length})</summary>`+
+    (failed.length?failed.map(b=>`<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid #F8FAFC;">
+      <div><div style="font-size:13px; font-weight:700;">${name(b)} <span style="font-size:11px; font-weight:800; color:${b.fail.type==='infertile'?'#C0392B':'#7F8C8D'};">${b.fail.type==='infertile'?`⛔ 불임 (${whoTxt[b.fail.who]||'모견'})`:'불발'}</span></div>
+      <div style="font-size:11px; color:#94A3B8;">교배 ${fmtDate(breedingFirstDate(b))} · 처리 ${fmtDate(b.fail.date)}${b.fail.memo?' · '+esc(b.fail.memo):''}</div></div>
+      <button class="btn-outline btn-sm" style="width:auto; margin:0; font-size:11px;" onclick="undoBreedingFail('${b._key}')">↩ 되돌리기</button>
+    </div>`).join(''):'<div style="color:#bbb; font-size:12px; padding:8px 0;">없어요</div>');
+  list.appendChild(box);
+  const dogs=allDogs(true).filter(d=>dogInfertileRecords(d).length);
+  const box2=document.createElement('details');
+  box2.style.cssText='margin-top:10px; background:#FFF5F5; border:1px solid #FADBD8; border-radius:12px; padding:10px 12px;';
+  box2.innerHTML=`<summary style="font-weight:800; cursor:pointer; color:#C0392B;">⛔ 불임 (${dogs.length})</summary>`+
+    (dogs.length?dogs.map(d=>{
+      const field=d.sex==='female'?'femaleCode':'maleCode';
+      const all=breedingRecords.filter(b=>b[field]===d.code);
+      const born=all.filter(b=>findBornLitter(b)).length, np=all.filter(b=>b.fail&&b.fail.type==='notPregnant').length, inf=dogInfertileRecords(d).length;
+      const last=all.map(breedingFirstDate).filter(Boolean).sort().pop()||'';
+      return `<div style="padding:8px 0; border-bottom:1px solid #FDEDEC;">
+        <div style="font-size:13px; font-weight:800;">${d.sex==='female'?'🐕‍🦺':'🐕'} ${esc(kennelDogDisplayName(d))} <span style="font-size:11px; color:#94A3B8; font-weight:600;">${esc(d.kennel||'')}${d.archived?' · 보관됨':''}</span></div>
+        <div style="font-size:11px; color:#7F8C8D;">교배 ${all.length}회 · 출산 ${born} · 불발 ${np} · 불임 ${inf} · 마지막 교배 ${fmtDate(last)}</div></div>`;
+    }).join(''):'<div style="color:#bbb; font-size:12px; padding:8px 0;">없어요</div>');
+  list.appendChild(box2);
+}
+// 번식 이력 표: 발정(교배 기록) 회차별 결과 + 교배 기록 없이 등록된 출산
+function dogBreedingHistoryRows(dog){
+  if(!dog||!dog.code) return [];
+  const field=dog.sex==='female'?'femaleCode':'maleCode';
+  const rows=[];
+  const linked=new Set();
+  breedingRecords.filter(b=>b[field]===dog.code).forEach(b=>{
+    const lt=findBornLitter(b); if(lt) linked.add(lt._key);
+    const partner=dog.sex==='female'?(b.maleCode?getSireInfo(b.maleCode).name:'-'):(b.femaleCode?getMotherInfo(b.femaleCode).name:'-');
+    let result, color='#334155';
+    if(lt){ const n=lt.puppies?Object.keys(lt.puppies).length:0; result=`🍼 ${n}마리 (${fmtDate(lt.birthA).slice(2)})`; color='#27AE60'; }
+    else if(b.fail&&b.fail.type==='infertile'){ result='⛔ 불임'; color='#C0392B'; }
+    else if(b.fail){ result='불발'; color='#7F8C8D'; }
+    else if(daysFrom(b.dueDate)<0){ result='출산 확인 필요'; color='#E67E22'; }
+    else { result=`임신 중 (D-${daysFrom(b.dueDate)})`; color='#2980B9'; }
+    rows.push({date:breedingFirstDate(b), birth:lt?lt.birthA:'', partner, result, color});
+  });
+  litters.filter(l=>l[field]===dog.code&&!linked.has(l._key)).forEach(l=>{
+    const partner=dog.sex==='female'?(l.maleCode?getSireInfo(l.maleCode).name:'-'):(l.femaleCode?getMotherInfo(l.femaleCode).name:'-');
+    const n=l.puppies?Object.keys(l.puppies).length:0;
+    rows.push({date:'', birth:l.birthA||'', partner, result:`🍼 ${n}마리 (${fmtDate(l.birthA).slice(2)})`, color:'#27AE60'});
+  });
+  // 회차 기준일: 교배일, 없으면 출산일-63일(임신기간)로 추정
+  rows.forEach(r=>{ r.sortDate=r.date||(r.birth?new Date(new Date(r.birth+'T00:00:00Z').getTime()-63*86400000).toISOString().slice(0,10):''); });
+  rows.sort((a,z)=>a.sortDate.localeCompare(z.sortDate));
+  const perYear={};
+  rows.forEach(r=>{ const y=(r.sortDate||'').slice(2,4)||'??'; perYear[y]=(perYear[y]||0)+1; r.label=`${y}년 ${perYear[y]}차`; });
+  return rows;
+}
+window.dogBreedingHistoryRows=dogBreedingHistoryRows;
+function buildBreedingHistoryTable(dog){
+  const rows=dogBreedingHistoryRows(dog);
+  if(!rows.length) return '';
+  return `<div style="margin-top:12px; background:#fff; border:1px solid #F1F5F9; border-radius:12px; overflow:hidden;">
+    <div style="padding:10px 12px; font-weight:800; font-size:13px; color:var(--brown); border-bottom:1px solid #F1F5F9;">📋 발정·출산 이력 (${rows.length}회)</div>
+    <table style="width:100%; border-collapse:collapse; font-size:12px;">
+      <thead><tr style="background:#FAFAF7; color:#94A3B8;"><th style="text-align:left; padding:6px 10px;">회차</th><th style="text-align:left; padding:6px 4px;">교배일</th><th style="text-align:left; padding:6px 4px;">${dog.sex==='female'?'부견':'모견'}</th><th style="text-align:left; padding:6px 10px;">결과</th></tr></thead>
+      <tbody>${rows.slice().reverse().map(r=>`<tr style="border-top:1px solid #F8FAFC;">
+        <td style="padding:7px 10px; font-weight:800; white-space:nowrap;">${r.label}</td>
+        <td style="padding:7px 4px; white-space:nowrap;">${r.date?fmtDate(r.date).slice(2):'-'}</td>
+        <td style="padding:7px 4px;">${esc(r.partner||'-')}</td>
+        <td style="padding:7px 10px; font-weight:700; color:${r.color};">${r.result}</td></tr>`).join('')}</tbody>
+    </table></div>`;
+}
+window.buildBreedingHistoryTable=buildBreedingHistoryTable;
+
 function findBornLitter(b){
   if(!b||!b.bornLitterKey) return null;
   return litters.find(l=>l._key===b.bornLitterKey)||null;
