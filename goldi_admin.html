@@ -229,7 +229,7 @@ window.addEventListener('DOMContentLoaded', function(){
     <div class="info-chips" id="selectedInfo"></div>
     <div id="ambMatchInfo" style="display:none; margin-bottom:14px; padding:10px 12px; background:var(--gold-p); border:1.5px solid var(--gold-l); border-radius:8px; font-size:12px;"></div>
     <div class="fgrid" style="margin-bottom:14px">
-      <div class="ffield"><label>분양가 (원) *</label><input type="number" id="s_price" placeholder="예: 1500000"></div>
+      <div class="ffield"><label>분양가 (원) *</label><input type="text" inputmode="numeric" class="money-input" autocomplete="off" id="s_price" placeholder="예: 1,500,000"></div>
       <div class="ffield"><label>분양 예정일 *</label><input type="date" id="s_saledate"></div>
     </div>
     <div class="ffield" style="margin-bottom:14px;">
@@ -765,7 +765,7 @@ window.selectPuppy=(lid,pid)=>{
 window.previewFullContract = () => {
   const sel = window._selected;
   if (!sel) { toast('새끼를 먼저 선택해주세요.'); return; }
-  const price = document.getElementById('s_price').value;
+  const price = moneyVal('s_price') ? String(moneyVal('s_price')) : '';
   const saledate = document.getElementById('s_saledate').value;
   if (!price || !saledate) { toast('분양가와 분양 예정일을 입력해주세요.'); return; }
   const memo = document.getElementById('s_memo').value.trim();
@@ -881,7 +881,7 @@ window.closePreviewModal = () => {
 window.generateLink=()=>{
   const sel=window._selected;
   if(!sel){toast('새끼를 먼저 선택해주세요.');return;}
-  const price=document.getElementById('s_price').value;
+  const price=moneyVal('s_price')?String(moneyVal('s_price')):'';
   const saledate=document.getElementById('s_saledate').value;
   if(!price||!saledate){toast('분양가와 분양 예정일을 입력해주세요.');return;}
   const memo=document.getElementById('s_memo').value.trim();
@@ -1669,7 +1669,7 @@ window.startCancelContract = id => {
     </div>
     <div class="ffield" id="cancel_partial_wrap" style="margin-bottom:14px; display:none;">
       <label>환불 금액 (원)</label>
-      <input type="number" id="cancel_refund_amount" placeholder="예: 100000" oninput="renderCancelConsentMsg('${id}')">
+      <input type="text" inputmode="numeric" class="money-input" autocomplete="off" id="cancel_refund_amount" placeholder="예: 100,000" oninput="renderCancelConsentMsg('${id}')">
     </div>
     <div class="ffield" style="margin-bottom:10px;">
       <label>📩 동의 요청 메시지 (자동 작성 · 고객에게 보내고 답장을 받으세요)</label>
@@ -1697,7 +1697,7 @@ window.startCancelContract = id => {
     const head = document.querySelector('#modalBody .stitle');
     if (head) head.textContent = `🔁 처리 방식 변경 — ${c.buyer_name || ''} 님 (${c.dogname || ''})`;
     const reasonEl = document.getElementById('cancel_reason'); if (reasonEl) reasonEl.value = c.cancel_reason || '';
-    const amtEl = document.getElementById('cancel_refund_amount'); if (amtEl && c.deposit_disposition === 'partial') amtEl.value = c.deposit_refund_amount || '';
+    const amtEl = document.getElementById('cancel_refund_amount'); if (amtEl && c.deposit_disposition === 'partial') { amtEl.value = c.deposit_refund_amount ? moneyFmt(c.deposit_refund_amount) : ''; moneyHint(amtEl); }
     window.selectCancelDisposition(c.deposit_disposition || 'forfeit');
     const okBtn = document.querySelector('#modalBody button[onclick^="confirmCancelContract"]'); if (okBtn) okBtn.textContent = '💾 변경 저장';
   }
@@ -1769,7 +1769,7 @@ window.renderCancelConsentMsg = (id, force) => {
   if (!force && el.dataset.edited === '1') return; // 직접 고친 내용은 덮어쓰지 않음
   el.value = window.buildCancelConsentMsg(c, {
     disposition: window._cancelDisposition || 'forfeit',
-    refundAmount: window._cancelDisposition === 'refund' ? (Number(c.deposit) || 0) : (document.getElementById('cancel_refund_amount')?.value || 0),
+    refundAmount: window._cancelDisposition === 'refund' ? (Number(c.deposit) || 0) : moneyVal('cancel_refund_amount'),
     date: document.getElementById('cancel_date')?.value,
     reason: (document.getElementById('cancel_reason')?.value || '').trim()
   });
@@ -1848,6 +1848,36 @@ window.removeEvidence = async (id, key) => {
 };
 
 // 파기 계약에서 실제로 남은 금액 = 받은 금액 − 환불액 (파기 안 된 계약은 분양가)
+// ── 금액 입력칸: 입력하면서 쉼표 자동 + 아래에 "= 150만원" 확인줄 (저장은 숫자) ──
+function moneyFmt(n){ const v = Math.round(Number(String(n ?? '').replace(/[^\d]/g, '')) || 0); return v ? v.toLocaleString('ko-KR') : ''; }
+function moneyVal(id){ const el = document.getElementById(id); return el ? (Number(String(el.value || '').replace(/[^\d]/g, '')) || 0) : 0; }
+function moneyKorean(n){
+  n = Number(n) || 0; if (!n) return '';
+  const eok = Math.floor(n / 100000000), man = Math.floor((n % 100000000) / 10000), rest = n % 10000;
+  return '= ' + [eok ? eok + '억' : '', man ? man.toLocaleString('ko-KR') + '만' : '', rest ? rest.toLocaleString('ko-KR') : ''].filter(Boolean).join(' ') + '원';
+}
+function moneyHint(el){
+  if (!el) return;
+  let hint = el.nextElementSibling;
+  if (!hint || !hint.classList || !hint.classList.contains('money-hint')) {
+    hint = document.createElement('div'); hint.className = 'money-hint';
+    hint.style.cssText = 'font-size:11px; color:#C8931A; font-weight:700; margin-top:3px; min-height:14px;';
+    el.insertAdjacentElement('afterend', hint);
+  }
+  hint.textContent = moneyKorean(Number(String(el.value || '').replace(/[^\d]/g, '')) || 0);
+}
+window.moneyFmt = moneyFmt; window.moneyVal = moneyVal; window.moneyHint = moneyHint;
+document.addEventListener('input', e => {
+  const el = e.target;
+  if (!el || !el.classList || !el.classList.contains('money-input')) return;
+  const digitsBefore = String(el.value).slice(0, el.selectionStart || 0).replace(/[^\d]/g, '').length;
+  el.value = moneyFmt(el.value);
+  let pos = 0, seen = 0;
+  while (pos < el.value.length && seen < digitsBefore) { if (/\d/.test(el.value[pos])) seen++; pos++; }
+  try { el.setSelectionRange(pos, pos); } catch (_) {}
+  moneyHint(el);
+}, true);
+document.addEventListener('focusin', e => { const el = e.target; if (el && el.classList && el.classList.contains('money-input')) moneyHint(el); }, true);
 window.contractRetainedAmount = c => {
   if (!c) return 0;
   const price = Number(c.price) || 0;
@@ -1873,7 +1903,7 @@ window.confirmCancelContract = async id => {
   let refundAmount = 0;
   if (disposition === 'refund') refundAmount = Number(c.deposit) || 0;
   if (disposition === 'partial') {
-    refundAmount = Number(document.getElementById('cancel_refund_amount')?.value) || 0;
+    refundAmount = moneyVal('cancel_refund_amount');
     if (refundAmount <= 0) { toast('환불 금액을 입력해주세요.'); return; }
   }
 
@@ -1952,8 +1982,8 @@ window.startEditContract = id => {
   const c = window._contracts[id]; if (!c) return;
   const html = `
     <div class="stitle" style="margin-top:0;">✏️ 계약 정보 수정 — ${c.buyer_name || ''} 님</div>
-    <div class="ffield" style="margin-bottom:10px;"><label>분양가 (원)</label><input type="number" id="edit_price" value="${c.price || 0}"></div>
-    <div class="ffield" style="margin-bottom:10px;"><label>계약금 (원)</label><input type="number" id="edit_deposit" value="${c.deposit || 0}"></div>
+    <div class="ffield" style="margin-bottom:10px;"><label>분양가 (원)</label><input type="text" inputmode="numeric" class="money-input" autocomplete="off" id="edit_price" value="${moneyFmt(c.price || 0)}"></div>
+    <div class="ffield" style="margin-bottom:10px;"><label>계약금 (원)</label><input type="text" inputmode="numeric" class="money-input" autocomplete="off" id="edit_deposit" value="${moneyFmt(c.deposit || 0)}"></div>
     <div class="ffield" style="margin-bottom:10px;"><label>잔금납부일</label><input type="date" id="edit_balance_date" value="${c.balance_date || ''}"></div>
     <div class="ffield" style="margin-bottom:10px;"><label>결제방법</label><input type="text" id="edit_payment" value="${c.payment || ''}"></div>
     <div class="ffield" style="margin-bottom:10px;"><label>이체자</label><input type="text" id="edit_transfer_name" value="${c.transfer_name || ''}"></div>
@@ -1967,8 +1997,8 @@ window.startEditContract = id => {
 };
 
 window.saveEditContract = async id => {
-  const price = Number(document.getElementById('edit_price').value) || 0;
-  const deposit = Number(document.getElementById('edit_deposit').value) || 0;
+  const price = moneyVal('edit_price');
+  const deposit = moneyVal('edit_deposit');
   const balance_date = document.getElementById('edit_balance_date').value;
   const payment = document.getElementById('edit_payment').value.trim();
   const transfer_name = document.getElementById('edit_transfer_name').value.trim();
