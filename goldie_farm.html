@@ -5753,7 +5753,7 @@ function dogBreedingSummary(dog) {
   if (!dog) return out;
   const isF = dog.sex === 'female';
   const codeField = isF ? 'femaleCode' : 'maleCode';
-  const recs = (dog.code ? (breedingRecords || []).filter(r => r && r[codeField] === dog.code) : []);
+  const recs = (dog.code ? (breedingRecords || []).filter(r => r && sameDogCode(r[codeField], dog.code)) : []);
   let latest = null;
   recs.forEach(r => {
     const raw = Array.isArray(r.matingDates) ? r.matingDates : (r.matingDates && typeof r.matingDates === 'object' ? Object.values(r.matingDates) : []);
@@ -5832,10 +5832,14 @@ function buildDogInfoBlock(dog, ageTxt) {
   return line + card + hist;
 }
 window.buildDogInfoBlock = buildDogInfoBlock;
+// 코드 비교: 기록에 "8586/누리", "1779 / 사랑이"처럼 이름이 붙어 저장된 경우도 같은 개체로 본다
+function normDogCode(c){ return String(c==null?'':c).split('/')[0].trim(); }
+function sameDogCode(a,b){ const x=normDogCode(a); return !!x && x===normDogCode(b); }
+window.normDogCode=normDogCode; window.sameDogCode=sameDogCode;
 function getBirthStats(dog) {
   const targetLitters = (window.litters && window.litters.length) ? window.litters : (litters || []);
   const codeField = dog.sex === 'female' ? 'femaleCode' : 'maleCode';
-  const matched = targetLitters.filter(l => l[codeField] === dog.code);
+  const matched = targetLitters.filter(l => sameDogCode(l[codeField], dog.code));
   const totalPuppies = matched.reduce((sum, l) => sum + (l.puppies ? Object.keys(l.puppies).length : 0), 0);
   const dates = matched.map(l => l.birthB || l.birthA).filter(Boolean).sort();
   const lastDate = dates.length ? dates[dates.length - 1] : null;
@@ -8345,8 +8349,8 @@ function breedingFirstDate(b){
 function dogInfertileRecords(dog){
   if(!dog||!dog.code) return [];
   return breedingRecords.filter(b=>b.fail&&b.fail.type==='infertile'&&(
-    (dog.sex==='female'&&b.femaleCode===dog.code&&(b.fail.who==='female'||b.fail.who==='both'))||
-    (dog.sex==='male'&&b.maleCode===dog.code&&(b.fail.who==='male'||b.fail.who==='both'))));
+    (dog.sex==='female'&&sameDogCode(b.femaleCode,dog.code)&&(b.fail.who==='female'||b.fail.who==='both'))||
+    (dog.sex==='male'&&sameDogCode(b.maleCode,dog.code)&&(b.fail.who==='male'||b.fail.who==='both'))));
 }
 window.dogInfertileRecords=dogInfertileRecords;
 function renderBreedingFailSections(list, sorted){
@@ -8368,7 +8372,7 @@ function renderBreedingFailSections(list, sorted){
   box2.innerHTML=`<summary style="font-weight:800; cursor:pointer; color:#C0392B;">⛔ 불임 (${dogs.length})</summary>`+
     (dogs.length?dogs.map(d=>{
       const field=d.sex==='female'?'femaleCode':'maleCode';
-      const all=breedingRecords.filter(b=>b[field]===d.code);
+      const all=breedingRecords.filter(b=>sameDogCode(b[field],d.code));
       const born=all.filter(b=>findBornLitter(b)).length, np=all.filter(b=>b.fail&&b.fail.type==='notPregnant').length, inf=dogInfertileRecords(d).length;
       const last=all.map(breedingFirstDate).filter(Boolean).sort().pop()||'';
       return `<div style="padding:8px 0; border-bottom:1px solid #FDEDEC;">
@@ -8383,7 +8387,7 @@ function dogBreedingHistoryRows(dog){
   const field=dog.sex==='female'?'femaleCode':'maleCode';
   const rows=[];
   const linked=new Set();
-  breedingRecords.filter(b=>b[field]===dog.code).forEach(b=>{
+  breedingRecords.filter(b=>sameDogCode(b[field],dog.code)).forEach(b=>{
     const lt=findBornLitter(b); if(lt) linked.add(lt._key);
     const partner=dog.sex==='female'?(b.maleCode?getSireInfo(b.maleCode).name:'-'):(b.femaleCode?getMotherInfo(b.femaleCode).name:'-');
     let result, color='#334155';
@@ -8394,7 +8398,7 @@ function dogBreedingHistoryRows(dog){
     else { result=`임신 중 (D-${daysFrom(b.dueDate)})`; color='#2980B9'; }
     rows.push({date:breedingFirstDate(b), birth:lt?lt.birthA:'', partner, result, color});
   });
-  litters.filter(l=>l[field]===dog.code&&!linked.has(l._key)).forEach(l=>{
+  litters.filter(l=>sameDogCode(l[field],dog.code)&&!linked.has(l._key)).forEach(l=>{
     const partner=dog.sex==='female'?(l.maleCode?getSireInfo(l.maleCode).name:'-'):(l.femaleCode?getMotherInfo(l.femaleCode).name:'-');
     const n=l.puppies?Object.keys(l.puppies).length:0;
     rows.push({date:'', birth:l.birthA||'', partner, result:`🍼 ${n}마리 (${fmtDate(l.birthA).slice(2)})`, color:'#27AE60'});
@@ -14659,7 +14663,7 @@ function cleanDogName(rawName, fallbackCode) {
 
 function getSireInfo(maleCode){
 
-  const dog = males.find(m => m.code === maleCode);
+  const dog = males.find(m => m.code === maleCode) || males.find(m => sameDogCode(m.code, maleCode));
 
   const rawName = (dog && dog.name) ? dog.name : maleCode;
 
@@ -14704,7 +14708,7 @@ window.promotePuppyToDog = function(litterKey, puppyId) {
 
 function getMotherInfo(femaleCode){
 
-  const dog = females.find(f => f.code === femaleCode);
+  const dog = females.find(f => f.code === femaleCode) || females.find(f => sameDogCode(f.code, femaleCode));
 
   const rawName = (dog && dog.name) ? dog.name : femaleCode;
 
