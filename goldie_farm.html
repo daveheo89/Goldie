@@ -5744,32 +5744,89 @@ window.selectPedigreeDog = function(key) {
 };
 
 // 모견: femaleCode 매칭 출산 이력 / 부견: maleCode 매칭 교배(종견) 참여 이력
-// 개체 상세: 마지막 교배(가장 최근 교배 기록의 첫 교배일)·마지막 출산일·다음 교배 가능일(첫 교배일+180일)
+// 개체 상세: 번식 요약 (마지막 교배·출산·다음 교배 가능·현재 상태)
+// 교배 기록이 없는 출산은 출산일 − 63일로 교배일을 추정(estimated)
 function dogBreedingSummary(dog) {
-  const out = { lastFirst:'', lastLast:'', lastBirth:'', lastBirthCount:0, nextDate:'', nextDays:0 };
+  const out = { lastFirst:'', lastLast:'', partner:'', estimated:false, lastBirth:'', lastBirthCount:0, nextDate:'', nextDays:0, status:'', statusColor:'' };
   if (!dog) return out;
-  const codeField = dog.sex === 'female' ? 'femaleCode' : 'maleCode';
+  const isF = dog.sex === 'female';
+  const codeField = isF ? 'femaleCode' : 'maleCode';
   const recs = (dog.code ? (breedingRecords || []).filter(r => r && r[codeField] === dog.code) : []);
+  let latest = null;
   recs.forEach(r => {
     const raw = Array.isArray(r.matingDates) ? r.matingDates : (r.matingDates && typeof r.matingDates === 'object' ? Object.values(r.matingDates) : []);
     const dates = (raw.length ? raw : [r.matingDate]).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d || '')).sort();
     if (!dates.length) return;
-    if (dates[0] > out.lastFirst) { out.lastFirst = dates[0]; out.lastLast = dates[dates.length - 1]; }
+    if (dates[0] > out.lastFirst) { out.lastFirst = dates[0]; out.lastLast = dates[dates.length - 1]; latest = r; }
   });
-  if (!out.lastFirst && dog.sex === 'female' && /^\d{4}-\d{2}-\d{2}$/.test(dog.breeding || '')) out.lastFirst = out.lastLast = dog.breeding;
+  const partnerOf = (fc, mc) => isF ? (mc ? getSireInfo(mc).name : '') : (fc ? getMotherInfo(fc).name : '');
+  if (latest) out.partner = partnerOf(latest.femaleCode, latest.maleCode);
+  let lastLt = null;
   if (dog.code) {
     const st = getBirthStats(dog);
     if (st.lastDate) {
-      out.lastBirth = st.lastDate;
-      const lt = st.matched.filter(l => (l.birthB || l.birthA) === st.lastDate)[0];
-      out.lastBirthCount = lt && lt.puppies ? Object.keys(lt.puppies).length : 0;
-      if (lt && lt.birthA) out.lastBirth = lt.birthA;
+      lastLt = st.matched.filter(l => (l.birthB || l.birthA) === st.lastDate)[0] || null;
+      out.lastBirth = (lastLt && lastLt.birthA) || st.lastDate;
+      out.lastBirthCount = lastLt && lastLt.puppies ? Object.keys(lastLt.puppies).length : 0;
     }
   }
-  if (out.lastFirst) { const nd = new Date(out.lastFirst + 'T00:00:00Z'); nd.setUTCDate(nd.getUTCDate() + 180); out.nextDate = nd.toISOString().slice(0, 10); out.nextDays = daysFrom(out.nextDate); }
+  // 교배 기록보다 나중 출산이 있는데 그 출산에 연결된 교배 기록이 없으면 → 출산일-63일로 추정
+  const shift = (ymd, n) => { const d = new Date(ymd + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  if (out.lastBirth) {
+    const est = shift(out.lastBirth, -63);
+    const linked = latest && findBornLitter(latest) && lastLt && findBornLitter(latest)._key === lastLt._key;
+    if (!linked && est > out.lastFirst) {
+      out.lastFirst = out.lastLast = est; out.estimated = true; latest = null;
+      out.partner = lastLt ? partnerOf(lastLt.femaleCode, lastLt.maleCode) : '';
+    }
+  }
+  if (!out.lastFirst && isF && /^\d{4}-\d{2}-\d{2}$/.test(dog.breeding || '')) { out.lastFirst = out.lastLast = dog.breeding; out.partner = dog.mateCode || ''; }
+  if (out.lastFirst) { out.nextDate = shift(out.lastFirst, 180); out.nextDays = daysFrom(out.nextDate); }
+  if (isF) {
+    const pregnant = latest && !latest.fail && !findBornLitter(latest) && latest.dueDate;
+    if (dogInfertileRecords(dog).length) { out.status = '⛔ 불임'; out.statusColor = '#C0392B'; }
+    else if (pregnant && daysFrom(latest.dueDate) >= 0) { out.status = `🤰 임신 중 · D-${daysFrom(latest.dueDate)} (예정 ${fmtDate(latest.dueDate).slice(2)})`; out.statusColor = '#2980B9'; }
+    else if (pregnant) { out.status = `⚠️ 출산 확인 필요 (예정 ${fmtDate(latest.dueDate).slice(2)})`; out.statusColor = '#E67E22'; }
+    else if (!out.lastFirst) { out.status = '기록 없음'; out.statusColor = '#94A3B8'; }
+    else if (out.nextDays > 0) { out.status = '💤 휴식 중'; out.statusColor = '#7F8C8D'; }
+    else { out.status = '✅ 교배 가능'; out.statusColor = '#27AE60'; }
+  }
   return out;
 }
 window.dogBreedingSummary = dogBreedingSummary;
+
+// 개체 상세 아래쪽: 기본 정보 한 줄 + 번식 상태 카드 + 최근 이력 목록
+function buildDogInfoBlock(dog, ageTxt) {
+  const isF = dog.sex === 'female';
+  const b = dogBreedingSummary(dog);
+  const line = `<div style="font-size:13px; color:#64748B; font-weight:600; margin-bottom:10px;">${esc(dog.kennel || '견사 없음')} 견사 · 생년월일 ${fmtDate(dog.birth)} · 나이 ${ageTxt}</div>`;
+  const mating = b.lastFirst ? `${fmtDate(b.lastFirst).slice(2)}${b.estimated ? ' (추정)' : ''}${b.partner ? ' ' + esc(b.partner) : ''}` : '-';
+  const birth = b.lastBirth ? `${fmtDate(b.lastBirth).slice(2)}${b.lastBirthCount ? ' ' + b.lastBirthCount + '마리' : ''}` : '-';
+  let next = '';
+  if (isF) {
+    if (b.status === '⛔ 불임') next = '';
+    else if (!b.lastFirst) next = '다음 교배 가능 -';
+    else if (b.nextDays > 0) next = `다음 교배 가능 <b style="color:#E67E22;">${fmtDate(b.nextDate).slice(2)} (D-${b.nextDays})</b>`;
+    else next = `다음 교배 가능 <b style="color:#27AE60;">지금 가능</b>`;
+  }
+  const card = `<div style="background:#FFFBF2; border:1px solid #F3E3BE; border-radius:12px; padding:12px 14px; margin-bottom:10px; line-height:1.7;">
+    ${isF ? `<div style="font-size:15px; font-weight:900; color:${b.statusColor};">${b.status}</div>` : ''}
+    <div style="font-size:13px; color:#334155;">마지막 교배 <b>${mating}</b> · ${isF ? '마지막 출산' : '마지막 자견 출산'} <b>${birth}</b></div>
+    ${next ? `<div style="font-size:13px; color:#334155;">${next}</div>` : ''}
+  </div>`;
+  const rows = dogBreedingHistoryRows(dog).slice().reverse();
+  const row = r => `<div style="display:flex; gap:10px; font-size:13px; padding:5px 0; border-top:1px solid #F8FAFC;">
+      <span style="font-weight:800; min-width:64px;">${r.label}</span>
+      <span style="color:#64748B; min-width:56px;">${esc(r.partner || '-')}</span>
+      <span style="font-weight:700; color:${r.color};">${r.result.replace(/ \(\d{2}\.\d{2}\.\d{2}\)$/, '')}</span></div>`;
+  const hist = rows.length ? `<div style="background:#fff; border:1px solid #F1F5F9; border-radius:12px; padding:8px 14px;">
+    <div style="font-size:12px; font-weight:800; color:#94A3B8; margin-bottom:2px;">📋 이력 ${rows.length}회</div>
+    ${rows.slice(0, 3).map(row).join('')}
+    ${rows.length > 3 ? `<details><summary style="font-size:12px; color:#94A3B8; cursor:pointer; padding:4px 0;">전체 보기 (+${rows.length - 3})</summary>${rows.slice(3).map(row).join('')}</details>` : ''}
+  </div>` : '';
+  return line + card + hist;
+}
+window.buildDogInfoBlock = buildDogInfoBlock;
 function getBirthStats(dog) {
   const targetLitters = (window.litters && window.litters.length) ? window.litters : (litters || []);
   const codeField = dog.sex === 'female' ? 'femaleCode' : 'maleCode';
@@ -6255,49 +6312,7 @@ function selectDog(key){
 
 
 
-    <div class="info-row">
-
-
-
-      <div class="info-item"><div class="label">현재 견사</div><div class="value">${dog.kennel}</div></div>
-
-
-
-      <div class="info-item"><div class="label">생년월일</div><div class="value">${fmtDate(dog.birth)}</div></div>
-
-
-
-      <div class="info-item"><div class="label">나이</div><div class="value">${ageTxt}</div></div>
-
-
-
-      ${dog.sex==='female'?`
-
-
-
-      <div class="info-item"><div class="label">교배일</div><div class="value">${fmtDate(dog.breeding)||'-'}</div></div>
-
-
-
-      <div class="info-item"><div class="label">교배 상대</div><div class="value">${dog.mateCode||'-'}</div></div>
-
-
-
-      <div class="info-item"><div class="label">출산 예정일</div><div class="value">${dueTxt}</div></div>`:''}
-      ${(()=>{ const b=dogBreedingSummary(dog); const isF=dog.sex==='female';
-        const cell=(label,val,style)=>`<div class="info-item"><div class="label">${label}</div><div class="value"${style?` style="${style}"`:''}>${val}</div></div>
-    ${buildBreedingHistoryTable(dog)}`;
-        let h=cell('마지막 교배 (첫 교배일)', b.lastFirst ? fmtDate(b.lastFirst) + (b.lastLast && b.lastLast!==b.lastFirst ? ` <span style="font-size:11px;color:#94A3B8;">~${fmtDate(b.lastLast).slice(5)}</span>` : '') : '-');
-        h+=cell(isF?'마지막 출산일':'마지막 자견 출산', b.lastBirth ? `${fmtDate(b.lastBirth)}${b.lastBirthCount?` (${b.lastBirthCount}마리)`:''}` : '-');
-        if(isF && dogInfertileRecords(dog).length){ h+=cell('다음 교배 가능 (+180일)','⛔ 불임','color:#C0392B;'); }
-        else if(isF){ if(!b.lastFirst) h+=cell('다음 교배 가능 (+180일)','-');
-          else if(b.nextDays>0) h+=cell('다음 교배 가능 (+180일)', `${fmtDate(b.nextDate)} (D-${b.nextDays})`, 'color:#E67E22;');
-          else h+=cell('다음 교배 가능 (+180일)', `✅ 교배 가능 (180일 경과)`, 'color:#27AE60;'); }
-        return h; })()}
-
-
-
-    </div>`;
+    ${buildDogInfoBlock(dog, ageTxt)}`;
 
 
 
