@@ -5992,6 +5992,26 @@ function debouncedRenderDogs() {
 }
 
 function renderDogs(){ debouncedRenderDogs(); }
+// 개체 탭 모견 정렬: 1~12번 → B실 → A실 → 보일러실 → 운동장 → 기타 → 견사 없음 (같은 견사는 이름순). 부견은 기존 순서 유지
+function kennelSortKey(k){
+  const name = String(k || '').trim();
+  let m;
+  if (!name) return [6, 0, ''];
+  if ((m = /^(\d+)\s*번?$/.exec(name))) return [0, +m[1], name];
+  if (/^B/i.test(name)) return [1, +(name.match(/\d+/) || [0])[0], name];
+  if (/^A/i.test(name)) return [2, +(name.match(/\d+/) || [0])[0], name];
+  if (name.indexOf('보일러') === 0) return [3, 0, name];
+  if (name.indexOf('운동장') === 0) return [4, +(name.match(/\d+/) || [0])[0], name];
+  return [5, 0, name];
+}
+function sortFemalesByKennel(list){
+  const dn = d => String(d.name || d.code || '');
+  const fem = list.filter(d => d.sex === 'female').sort((a, b) => {
+    const x = kennelSortKey(a.kennel), y = kennelSortKey(b.kennel);
+    return (x[0] - y[0]) || (x[1] - y[1]) || x[2].localeCompare(y[2], 'ko') || dn(a).localeCompare(dn(b), 'ko');
+  });
+  return fem.concat(list.filter(d => d.sex !== 'female'));
+}
 function renderDogsActual(){
 
 
@@ -6016,7 +6036,7 @@ function renderDogsActual(){
 
 
 
-  allDogs().forEach(dog=>{
+  sortFemalesByKennel(allDogs()).forEach(dog=>{
 
 
 
