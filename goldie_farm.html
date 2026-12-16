@@ -6107,6 +6107,22 @@ function sortFemalesByKennel(list){
   });
   return fem.concat(list.filter(d => d.sex !== 'female'));
 }
+// 모견 카드 오른쪽 위 배지: 출산 D-day / 교배 D-day (상세 화면 번식 상태와 같은 계산)
+function dogCardBadge(dog){
+  try{
+    const b=dogBreedingSummary(dog);
+    const st=b.status||'';
+    const badge=(txt,bg)=>`<div class="pregnant-badge" style="background:${bg};">${txt}</div>`;
+    let m;
+    if(st.startsWith('⛔')) return badge('⛔ 불임','#C0392B');
+    if((m=/D-(\d+)/.exec(st))&&st.startsWith('🤰')){ const n=+m[1]; return badge(`🍼 출산 D-${n}`, n<=14?'#E74C3C':'#27AE60'); }
+    if(st.startsWith('⚠️')) return badge('⚠️ 출산 확인','#E67E22');
+    if(st.startsWith('💤')) return badge(`💕 교배 D-${b.nextDays}`,'#95A5A6');
+    if(st.startsWith('✅')) return badge('✅ 교배 가능','#2E86DE');
+    return '';
+  }catch(e){ return ''; }
+}
+window.dogCardBadge=dogCardBadge;
 function renderDogsActual(){
 
 
@@ -6175,11 +6191,7 @@ function renderDogsActual(){
 
 
 
-      ${soon?`<div class="due-badge">D-${dl}</div>`:
-
-
-
-        (dog.dueDate&&dl>=0?`<div class="pregnant-badge">임신중</div>`:'')}
+      ${dog.sex==='female'?dogCardBadge(dog):(soon?`<div class="due-badge">D-${dl}</div>`:(dog.dueDate&&dl>=0?`<div class="pregnant-badge">임신중</div>`:''))}
 
 
 
