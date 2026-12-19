@@ -444,7 +444,8 @@ header p{color:rgba(255,255,255,.75);font-size:.78rem;margin-top:2px;}
 .kmap-box .kmap-name{font-size:.74rem;font-weight:900;}
 .kmap-box .kmap-count{font-size:.6rem;font-weight:700;margin-top:2px;color:var(--text-muted);text-align:center;}
 .kmap-box.editing{cursor:grab;touch-action:none;}
-.kmap-box:not(.editing) .kennel-dog{cursor:grab;touch-action:none;}
+.kmap-box:not(.editing) .kennel-dog{cursor:pointer;}
+.kmap-box.editing .kennel-dog{cursor:grab;touch-action:none;outline:1.5px dashed rgba(0,0,0,.25);}
 .kmap-box.editing:active{cursor:grabbing;}
 .kmap-resize-handle{position:absolute;right:-5px;bottom:-5px;width:18px;height:18px;background:var(--gold);border:2px solid #fff;border-radius:50%;cursor:nwse-resize;touch-action:none;box-shadow:0 1px 4px rgba(0,0,0,.25);}
 .kmap-grid{background-image:linear-gradient(to right, rgba(107,63,14,.14) 1px, transparent 1px),linear-gradient(to bottom, rgba(107,63,14,.14) 1px, transparent 1px);}
@@ -7000,7 +7001,7 @@ window.toggleKennelMapEdit = function() {
   if (saveBtn) saveBtn.classList.toggle('hidden', !kennelMapEditMode);
   if (resetBtn) resetBtn.classList.toggle('hidden', !kennelMapEditMode);
   if (hint) hint.textContent = kennelMapEditMode
-    ? '박스를 끌어서 옮기고, 우측 하단 동그란 점을 끌어서 크기를 조절하세요. 격자에 맞춰 자동으로 줄이 맞춰져요. 다 하시면 저장을 눌러주세요.'
+    ? '⠿ 아이 이름표를 끌어 다른 견사에 놓으면 바로 옮겨져요. 박스를 끌어서 옮기고, 우측 하단 동그란 점을 끌어서 크기를 조절하세요. 격자에 맞춰 자동으로 줄이 맞춰져요. 배치를 바꿨다면 저장을 눌러주세요.'
     : '';
   window.renderKennelMap();
 };
@@ -7184,6 +7185,7 @@ window.moveDogToKennel = async function(dogKey, sex, toKennel) {
     await fbPush('moveLog', { code: dog.code, name: label, sex: dog.sex, from, to: toKennel, date: today() });
     await fbUpdate(`${sex === 'female' ? 'females' : 'males'}/${dogKey}`, { kennel: toKennel });
     showToast(`✅ ${label}: ${from} → ${toKennel} 이동 완료`);
+    if (kennelMapEditMode && typeof window.renderKennelMap === 'function') window.renderKennelMap();
   } catch (e) {
     showToast('⚠ 이동 실패: ' + e.message);
   }
@@ -7244,8 +7246,7 @@ function attachDogTagDragHandlers(tag, dog) {
       }
     } else {
       cleanup();
-      selectDog(dog._key);
-      showTab('dogs');
+      if (!kennelMapEditMode) { selectDog(dog._key); showTab('dogs'); }
     }
   });
 
@@ -7338,7 +7339,9 @@ window.renderKennelMap = function() {
         const tag = document.createElement('span');
         tag.className = 'kennel-dog ' + (d.sex === 'female' ? 'f' : 'm');
         tag.textContent = kennelDogDisplayName(d);
-        if (!kennelMapEditMode) attachDogTagDragHandlers(tag, d);
+        // 아이 이동은 ✏️ 편집 모드에서만 (평소엔 눌러도 상세로만 이동, 끌어도 안 옮겨짐)
+        if (kennelMapEditMode) { tag.textContent = '⠿ ' + tag.textContent; attachDogTagDragHandlers(tag, d); }
+        else tag.addEventListener('click', (ev) => { ev.stopPropagation(); selectDog(d._key); showTab('dogs'); });
         countEl.appendChild(tag);
       });
     } else {
