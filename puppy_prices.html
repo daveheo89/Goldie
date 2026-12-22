@@ -26,8 +26,10 @@
   td { font-size:.86rem; padding:9px 12px; border-bottom:1px solid #F1F5F9; }
   tr:last-child td { border-bottom:none; }
   td.price { font-weight:900; color:var(--gold); text-align:right; white-space:nowrap; }
-  td.price { width:130px; }
-  .pin { width:118px; padding:7px 8px; border:1px solid var(--line); border-radius:8px; font-size:.88rem; font-weight:800; color:var(--gold); text-align:right; background:#FFFDF7; }
+  td.price { width:120px; }
+  .pwrap { display:flex; align-items:center; justify-content:flex-end; gap:4px; }
+  .pwrap .u { font-size:.75rem; font-weight:800; color:var(--gold); }
+  .pin { width:76px; padding:7px 8px; border:1px solid var(--line); border-radius:8px; font-size:.88rem; font-weight:800; color:var(--gold); text-align:right; background:#FFFDF7; }
   .pin:focus { outline:none; border-color:var(--gold); background:#fff; }
   .pin::placeholder { color:#CBD5E1; font-weight:600; }
   .pk { font-size:.66rem; color:var(--muted); margin-top:2px; min-height:.9em; }
@@ -47,7 +49,7 @@
 <body>
 <div class="wrap">
   <h1>💰 분양가 한눈에 <span style="font-size:.7rem;font-weight:700;color:var(--muted);">내부용</span></h1>
-  <div class="sub">이름 · 성별 · 생일(B) · 분양가 — 분양가 칸을 눌러 바로 입력하면 자동 저장돼요</div>
+  <div class="sub">이름 · 성별 · 생일(B) · 분양가 — 분양가는 만원 단위로 입력 (120 = 120만원), 자동 저장돼요</div>
   <div id="app"><div class="msg">불러오는 중…</div></div>
 </div>
 
@@ -76,6 +78,11 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&am
 const fmtDate = d => { if (!d) return '-'; const m = String(d).match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[1].slice(2)}.${m[2]}.${m[3]}` : d; };
 const priceOf = (lk, pid) => { const n = Number(((PRICES || {})[lk] || {})[pid]); return Number.isFinite(n) && n > 0 ? n : null; };
 const digits = v => String(v == null ? '' : v).replace(/[^0-9]/g, '');
+// 만원 단위 입력: "120" → 1,200,000원, "85.5" → 855,000원 (저장은 원 단위)
+const manToWon = v => { const t = String(v == null ? '' : v).replace(/[^0-9.]/g, ''); if (!t) return null; const parts = t.split('.'); const num = Number(parts[0] + (parts.length > 1 ? '.' + parts.slice(1).join('') : '')); return Number.isFinite(num) && num > 0 ? Math.round(num * 10000) : null; };
+const wonToMan = n => { if (!n) return ''; const m = n / 10000; return Number.isInteger(m) ? m.toLocaleString('ko-KR') : String(Math.round(m * 10000) / 10000); };
+const manClean = v => { let t = String(v == null ? '' : v).replace(/[^0-9.]/g, ''); const i = t.indexOf('.'); if (i >= 0) t = t.slice(0, i + 1) + t.slice(i + 1).replace(/\./g, '').slice(0, 4); const [a, b] = t.split('.'); const ai = (a || '').replace(/^0+(?=\d)/, ''); return (ai ? Number(ai).toLocaleString('ko-KR') : (b != null ? '0' : '')) + (b != null ? '.' + b : ''); };
+const fullWon = n => n ? '= ' + Number(n).toLocaleString('ko-KR') + '원' : '';
 const comma = v => { const d = digits(v).replace(/^0+(?=\d)/, ''); return d ? Number(d).toLocaleString('ko-KR') : ''; };
 const korean = n => { if (!n) return ''; const man = Math.floor(n / 10000), rest = n % 10000; return man ? man.toLocaleString('ko-KR') + '만' + (rest ? ' ' + rest.toLocaleString('ko-KR') : '') + '원' : n.toLocaleString('ko-KR') + '원'; };
 const codeName = c => { if (!c) return ''; const parts = String(c).split('/').map(x => x.trim()).filter(Boolean); return parts.length > 1 ? parts[parts.length - 1] : String(c).trim(); };
@@ -144,7 +151,7 @@ function render() {
       const pr = priceOf(l._key, pid); if (pr) priced++;
       const sex = p.sex === 'female' ? '<span class="f">♀ 암컷</span>' : p.sex === 'male' ? '<span class="m">♂ 수컷</span>' : '<span class="a">미정</span>';
       const st = p.status === '예약' ? '<span class="st rsv">예약</span>' : p.status === '분양 완료' ? '<span class="st sold">완료</span>' : '';
-      return `<tr><td><b>${esc(p.name || '미지정')}</b>${st}</td><td>${sex}</td><td>${fmtDate(birth)}${l.birthB ? '' : ' <span class="a">(A)</span>'}</td><td class="price"><input class="pin" type="text" inputmode="numeric" enterkeyhint="done" placeholder="미입력" value="${pr ? comma(pr) : ''}" data-lk="${esc(l._key)}" data-pid="${esc(pid)}"><div class="pk">${pr ? korean(pr) : ''}</div></td></tr>`;
+      return `<tr><td><b>${esc(p.name || '미지정')}</b>${st}</td><td>${sex}</td><td>${fmtDate(birth)}${l.birthB ? '' : ' <span class="a">(A)</span>'}</td><td class="price"><div class="pwrap"><input class="pin" type="text" inputmode="decimal" enterkeyhint="done" placeholder="미입력" value="${pr ? wonToMan(pr) : ''}" data-lk="${esc(l._key)}" data-pid="${esc(pid)}"><span class="u">만원</span></div><div class="pk">${pr ? fullWon(pr) : ''}</div></td></tr>`;
     }).join('');
     return `<div class="litter"><div class="lh"><b>${esc(l._mom)} × ${esc(l._dad)}</b><span>생일 ${fmtDate(birth)}</span></div>
       <table><thead><tr><th>이름</th><th>성별</th><th>생일(B)</th><th class="r">분양가</th></tr></thead><tbody>${rows}</tbody></table></div>`;
@@ -159,8 +166,8 @@ function render() {
   $app.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { showSold = b.dataset.s === '1'; render(); });
   document.getElementById('reload').onclick = load;
   $app.querySelectorAll('.pin').forEach(inp => {
-    const hint = inp.nextElementSibling;
-    inp.oninput = () => { inp.value = comma(inp.value); hint.className = 'pk'; hint.textContent = korean(Number(digits(inp.value))); };
+    const hint = inp.parentElement.nextElementSibling;
+    inp.oninput = () => { inp.value = manClean(inp.value); hint.className = 'pk'; hint.textContent = fullWon(manToWon(inp.value)); };
     inp.onkeydown = e => { if (e.key === 'Enter') inp.blur(); };
     inp.onblur = () => savePrice(inp, hint);
   });
@@ -168,7 +175,7 @@ function render() {
 
 async function savePrice(inp, hint) {
   const lk = inp.dataset.lk, pid = inp.dataset.pid;
-  const val = Number(digits(inp.value)) || null;
+  const val = manToWon(inp.value);
   if (val === priceOf(lk, pid)) return;
   hint.className = 'pk'; hint.textContent = '저장 중…';
   try {
@@ -176,9 +183,10 @@ async function savePrice(inp, hint) {
     PRICES[lk] = PRICES[lk] || {};
     if (val) PRICES[lk][pid] = val; else delete PRICES[lk][pid];
     hint.className = 'pk ok'; hint.textContent = val ? '✓ 저장됨 · ' + korean(val) : '✓ 지움';
+    inp.value = val ? wonToMan(val) : '';
     const sum = document.querySelector('.sum');
     if (sum) { const all = $app.querySelectorAll('.pin'); sum.textContent = `${all.length}마리 · 분양가 입력 ${[...all].filter(i => priceOf(i.dataset.lk, i.dataset.pid)).length}`; }
-    setTimeout(() => { if (hint.className === 'pk ok') { hint.className = 'pk'; hint.textContent = val ? korean(val) : ''; } }, 2000);
+    setTimeout(() => { if (hint.className === 'pk ok') { hint.className = 'pk'; hint.textContent = fullWon(val); } }, 2000);
   } catch (e) {
     hint.className = 'pk bad'; hint.textContent = '⚠ 저장 실패 (규칙 확인)';
   }
