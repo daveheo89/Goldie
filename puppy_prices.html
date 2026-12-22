@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>골디쉼터 · 분양가 한눈에 (내부용)</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%20100%20100%22%3E%3Ctext%20y=%22.9em%22%20font-size=%2290%22%3E💰%3C/text%3E%3C/svg%3E">
+<style>
+  :root { --bg:#F8FAFC; --card:#fff; --text:#0F172A; --muted:#64748B; --line:#E2E8F0; --gold:#B45309; --goldbg:#FEF3C7; }
+  * { box-sizing:border-box; margin:0; padding:0; font-family:'Noto Sans KR',-apple-system,sans-serif; -webkit-tap-highlight-color:transparent; }
+  body { background:var(--bg); color:var(--text); display:flex; justify-content:center; }
+  .wrap { width:100%; max-width:560px; padding:16px 14px 40px; }
+  h1 { font-size:1.15rem; font-weight:900; display:flex; align-items:center; gap:6px; }
+  .sub { font-size:.75rem; color:var(--muted); margin:4px 0 12px; }
+  .bar { display:flex; gap:8px; align-items:center; margin-bottom:12px; flex-wrap:wrap; }
+  .chip { border:1px solid var(--line); background:#fff; border-radius:999px; padding:6px 12px; font-size:.78rem; font-weight:700; cursor:pointer; }
+  .chip.on { background:var(--text); color:#fff; border-color:var(--text); }
+  .sum { margin-left:auto; font-size:.75rem; color:var(--muted); font-weight:700; }
+  .litter { background:var(--card); border:1px solid var(--line); border-radius:14px; margin-bottom:12px; overflow:hidden; }
+  .lh { padding:10px 12px; background:#FFFBEB; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .lh b { font-size:.9rem; }
+  .lh span { font-size:.74rem; color:var(--muted); font-weight:700; white-space:nowrap; }
+  table { width:100%; border-collapse:collapse; }
+  th { font-size:.7rem; color:var(--muted); font-weight:700; text-align:left; padding:7px 12px; border-bottom:1px solid var(--line); }
+  td { font-size:.86rem; padding:9px 12px; border-bottom:1px solid #F1F5F9; }
+  tr:last-child td { border-bottom:none; }
+  td.price { font-weight:900; color:var(--gold); text-align:right; white-space:nowrap; }
+  td.price.none { color:#CBD5E1; font-weight:600; }
+  th.r { text-align:right; }
+  .f { color:#DB2777; font-weight:800; } .m { color:#2563EB; font-weight:800; }
+  .st { font-size:.68rem; font-weight:800; padding:1px 7px; border-radius:999px; margin-left:4px; vertical-align:1px; }
+  .st.rsv { background:#FEF3C7; color:#92400E; } .st.sold { background:#E2E8F0; color:#475569; }
+  .a { font-size:.66rem; color:var(--muted); }
+  .empty, .msg { text-align:center; color:var(--muted); padding:30px 10px; font-size:.85rem; }
+  .login { background:#fff; border:1px solid var(--line); border-radius:14px; padding:20px; margin-top:20px; }
+  .login input { width:100%; padding:11px; border:1px solid var(--line); border-radius:10px; font-size:1rem; margin:10px 0; }
+  .login button, .btn { width:100%; padding:11px; border:none; border-radius:10px; background:var(--text); color:#fff; font-weight:800; font-size:.95rem; cursor:pointer; }
+  .err { color:#DC2626; font-size:.8rem; margin-top:8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>💰 분양가 한눈에 <span style="font-size:.7rem;font-weight:700;color:var(--muted);">내부용</span></h1>
+  <div class="sub">새끼 탭에서 입력한 분양가 · 이름 · 성별 · 생일(B)</div>
+  <div id="app"><div class="msg">불러오는 중…</div></div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getDatabase, ref, get, query, orderByChild, equalTo } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+const app = initializeApp({
+  apiKey: "AIzaSyBYR0-f6YVw_pGSlfOqPNP_UyT_VcHWntk",
+  authDomain: "goldie-shelter-d6c81.firebaseapp.com",
+  databaseURL: "https://goldie-shelter-d6c81-default-rtdb.firebaseio.com",
+  projectId: "goldie-shelter-d6c81",
+  storageBucket: "goldie-shelter-d6c81.firebasestorage.app",
+  messagingSenderId: "1071275996614",
+  appId: "1:1071275996614:web:e39eb145b23ea6e02ae947"
+});
+const db = getDatabase(app);
+const auth = getAuth(app);
+const ADMIN_EMAIL = 'admin@goldie-shelter-d6c81.firebaseapp.com';
+const $app = document.getElementById('app');
+
+let LITTERS = [], PRICES = {}, NAMES = {}, showSold = false;
+
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const fmtDate = d => { if (!d) return '-'; const m = String(d).match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[1].slice(2)}.${m[2]}.${m[3]}` : d; };
+const won = n => Number(n).toLocaleString('ko-KR') + '원';
+const priceOf = (lk, pid) => { const n = Number(((PRICES || {})[lk] || {})[pid]); return Number.isFinite(n) && n > 0 ? n : null; };
+const codeName = c => { if (!c) return ''; const parts = String(c).split('/').map(x => x.trim()).filter(Boolean); return parts.length > 1 ? parts[parts.length - 1] : String(c).trim(); };
+
+function showLogin(errText) {
+  $app.innerHTML = `<div class="login">
+    <div style="font-weight:800;">🔒 관리자 로그인</div>
+    <div class="sub" style="margin:4px 0 0;">farm 앱과 같은 비밀번호예요. 한 번 로그인하면 유지돼요.</div>
+    <input type="password" id="pw" placeholder="비밀번호" autocomplete="current-password">
+    <button id="loginBtn">로그인</button>
+    ${errText ? `<div class="err">${esc(errText)}</div>` : ''}
+  </div>`;
+  const go = async () => {
+    const pw = document.getElementById('pw').value;
+    if (!pw) return;
+    try { await setPersistence(auth, browserLocalPersistence); await signInWithEmailAndPassword(auth, ADMIN_EMAIL, pw); }
+    catch (e) { showLogin('로그인 실패: 비밀번호를 확인해 주세요.'); }
+  };
+  document.getElementById('loginBtn').onclick = go;
+  document.getElementById('pw').onkeydown = e => { if (e.key === 'Enter') go(); };
+}
+
+async function lookupName(node, code) {
+  const key = node + '|' + code;
+  if (key in NAMES) return NAMES[key];
+  let name = codeName(code);
+  try {
+    const snap = await get(query(ref(db, node), orderByChild('code'), equalTo(code)));
+    const v = snap.val();
+    if (v) { const d = Object.values(v)[0]; if (d && d.name) name = String(d.name).trim(); }
+  } catch (e) { /* 이름 조회 실패 시 코드로 표시 */ }
+  return (NAMES[key] = name);
+}
+
+async function load() {
+  $app.innerHTML = '<div class="msg">불러오는 중…</div>';
+  try {
+    const [lSnap, pSnap] = await Promise.all([get(ref(db, 'litters')), get(ref(db, 'puppyPrices')).catch(e => ({ val: () => ({}), _err: e }))]);
+    if (pSnap._err) console.warn('[puppyPrices]', pSnap._err);
+    PRICES = pSnap.val() || {};
+    const raw = lSnap.val() || {};
+    LITTERS = Object.entries(raw).map(([k, v]) => ({ _key: k, ...v })).filter(l => l.puppies && Object.keys(l.puppies).length);
+    LITTERS.sort((a, b) => (b.birthB || b.birthA || '').localeCompare(a.birthB || a.birthA || ''));
+    await Promise.all(LITTERS.map(async l => {
+      l._mom = l.femaleCode ? await lookupName('females', l.femaleCode) : '모견 미지정';
+      l._dad = l.maleCode ? await lookupName('males', l.maleCode) : '부견 미지정';
+    }));
+    render();
+  } catch (e) {
+    $app.innerHTML = `<div class="msg">불러오기 실패: ${esc(e.message || e)}</div>`;
+  }
+}
+
+function render() {
+  let count = 0, priced = 0;
+  const cards = LITTERS.map(l => {
+    const pups = Object.entries(l.puppies)
+      .filter(([, p]) => p && !p.promoted_to)
+      .filter(([, p]) => showSold || p.status !== '분양 완료');
+    if (!pups.length) return '';
+    const order = s => s === '예약' ? 1 : s === '분양 완료' ? 2 : 0;
+    pups.sort(([, a], [, b]) => order(a.status) - order(b.status));
+    const birth = l.birthB || l.birthA;
+    const rows = pups.map(([pid, p]) => {
+      count++;
+      const pr = priceOf(l._key, pid); if (pr) priced++;
+      const sex = p.sex === 'female' ? '<span class="f">♀ 암컷</span>' : p.sex === 'male' ? '<span class="m">♂ 수컷</span>' : '<span class="a">미정</span>';
+      const st = p.status === '예약' ? '<span class="st rsv">예약</span>' : p.status === '분양 완료' ? '<span class="st sold">완료</span>' : '';
+      return `<tr><td><b>${esc(p.name || '미지정')}</b>${st}</td><td>${sex}</td><td>${fmtDate(birth)}${l.birthB ? '' : ' <span class="a">(A)</span>'}</td><td class="price${pr ? '' : ' none'}">${pr ? won(pr) : '미입력'}</td></tr>`;
+    }).join('');
+    return `<div class="litter"><div class="lh"><b>${esc(l._mom)} × ${esc(l._dad)}</b><span>생일 ${fmtDate(birth)}</span></div>
+      <table><thead><tr><th>이름</th><th>성별</th><th>생일(B)</th><th class="r">분양가</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  }).join('');
+
+  $app.innerHTML = `<div class="bar">
+      <button class="chip ${showSold ? '' : 'on'}" data-s="0">분양 전·예약</button>
+      <button class="chip ${showSold ? 'on' : ''}" data-s="1">분양 완료 포함</button>
+      <button class="chip" id="reload">↻</button>
+      <span class="sum">${count}마리 · 분양가 입력 ${priced}</span>
+    </div>${cards || '<div class="empty">보여줄 새끼가 없어요</div>'}`;
+  $app.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { showSold = b.dataset.s === '1'; render(); });
+  document.getElementById('reload').onclick = load;
+}
+
+onAuthStateChanged(auth, user => { if (user) load(); else showLogin(); });
+</script>
+</body>
+</html>

@@ -2358,7 +2358,7 @@ header p{color:rgba(255,255,255,.75);font-size:.78rem;margin-top:2px;}
 
 
 
-      <div class="sec-title">🐾 새끼 현황</div>
+      <div class="sec-title" style="display:flex;align-items:center;justify-content:space-between;gap:8px;">🐾 새끼 현황 <a href="puppy_prices.html" target="_blank" class="btn-sm btn-outline" style="text-decoration:none;font-size:.75rem;">💰 분양가 한눈에</a></div>
 
 
 
@@ -5141,6 +5141,15 @@ function startAllListeners(){
 
 
   // 견사 배치도
+
+  // 새끼 분양가 (로그인 전용 칸 puppyPrices/{litterKey}/{puppyId} = 숫자)
+  onValue(ref(db,'puppyPrices'), snap=>{
+    window.PUPPY_PRICES = snap.val() || {};
+    try {
+      if (document.getElementById('tab-puppies') && !document.getElementById('tab-puppies').classList.contains('hidden') && typeof renderPuppies === 'function') renderPuppies();
+      if (document.getElementById('pd-price-input') && document.activeElement !== document.getElementById('pd-price-input') && typeof renderPuppyDetailContent === 'function') renderPuppyDetailContent();
+    } catch (e) { console.warn('[puppyPrices render]', e); }
+  }, error => { console.warn('[puppyPrices]', error); });
 
   // 견사 이름 목록 (견사 이름 관리) — 없으면 기본 목록 사용
   onValue(ref(db,'kennelList'), snap=>{
@@ -8260,6 +8269,7 @@ function renderPuppies(){
         <div class="p-name">${esc(p.name || '미지정')}</div>
         <div class="p-sex">${p.sex === 'female' ? '♀ 암컷' : p.sex === 'male' ? '♂ 수컷' : '미정'}</div>
         <div class="p-status" style="font-size:0.6rem; font-weight:bold; margin-top:2px;">${status}</div>
+        ${getPuppyPrice(lt._key, pid) ? `<div class="p-price" style="font-size:0.65rem; font-weight:800; color:#B45309; margin-top:1px;">💰 ${priceShort(getPuppyPrice(lt._key, pid))}</div>` : ''}
       </div>`;
     }).join('');
 
@@ -14957,6 +14967,10 @@ function renderPuppyDetailContent(){
           <option value="분양 완료" ${p.status==='분양 완료'?'selected':''}>분양 완료</option>
         </select>
       </div>
+      <div class="form-group"><label>💰 분양가 (원) <span style="font-weight:400;font-size:.72rem;color:var(--text-muted);">· 내부용, 고객 프로필엔 안 보임</span></label>
+        <input type="text" inputmode="numeric" id="pd-price-input" value="${priceComma(getPuppyPrice(pdLitterKey, pdPuppyId) || '')}" placeholder="예: 1,200,000" oninput="onPuppyPriceInput(this)">
+        <div id="pd-price-hint" style="font-size:.75rem;color:#B45309;font-weight:700;margin-top:3px;">${getPuppyPrice(pdLitterKey, pdPuppyId) ? '= ' + priceKorean(getPuppyPrice(pdLitterKey, pdPuppyId)) : ''}</div>
+      </div>
       <div style="font-size:.78rem;color:var(--text-muted);margin:4px 0 12px;">📅 출산일(B) ${fmtDate(lt.birthB || lt.birthA)} · 🐕‍🦺 모견 ${esc(motherInfo.name)} · 🐕 부견 ${esc(sireInfo.name)}${adoptionNote}</div>
       <div style="display:flex; gap:16px; flex-wrap:wrap; margin-bottom:14px;">
         <label style="font-size:12px; font-weight:700; cursor:pointer; display:flex; align-items:center; gap:6px;">
@@ -15172,9 +15186,33 @@ async function savePdMediaOrder(litterKey, puppyId) {
   if (typeof renderPuppies === 'function') renderPuppies();
 }
 
+// ── 💰 새끼 분양가 ──
+window.PUPPY_PRICES = window.PUPPY_PRICES || {};
+function getPuppyPrice(litterKey, puppyId) {
+  const v = ((window.PUPPY_PRICES || {})[litterKey] || {})[puppyId];
+  const n = Number(v);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+function priceDigits(v) { return String(v == null ? '' : v).replace(/[^0-9]/g, ''); }
+function priceComma(v) { const d = priceDigits(v).replace(/^0+(?=\d)/, ''); return d ? Number(d).toLocaleString('ko-KR') : ''; }
+function priceKorean(n) {
+  n = Number(n) || 0; if (!n) return '';
+  const man = Math.floor(n / 10000), rest = n % 10000;
+  if (!man) return n.toLocaleString('ko-KR') + '원';
+  return man.toLocaleString('ko-KR') + '만' + (rest ? ' ' + rest.toLocaleString('ko-KR') : '') + '원';
+}
+function priceShort(n) { if (!n) return ''; return n % 10000 === 0 ? (n / 10000).toLocaleString('ko-KR') + '만' : n.toLocaleString('ko-KR') + '원'; }
+window.onPuppyPriceInput = function(el) {
+  const f = priceComma(el.value); el.value = f;
+  const h = document.getElementById('pd-price-hint');
+  if (h) h.textContent = f ? '= ' + priceKorean(Number(priceDigits(f))) : '';
+};
+
 window.saveDetailSettings = async function(litterKey, puppyId) {
   const nameEl = document.getElementById('pd-name-input');
   if (!nameEl) return;
+  const priceEl = document.getElementById('pd-price-input');
+  const priceVal = priceEl ? (Number(priceDigits(priceEl.value)) || null) : undefined;
   const updates = {
     name: nameEl.value.trim() || null,
     sex: document.getElementById('pd-sex-input').value,
@@ -15188,6 +15226,17 @@ window.saveDetailSettings = async function(litterKey, puppyId) {
   setSyncing(true);
   try {
     await fbUpdate(`litters/${litterKey}/puppies/${puppyId}`, updates);
+    if (priceVal !== undefined && priceVal !== getPuppyPrice(litterKey, puppyId)) {
+      try {
+        await fbSet(`puppyPrices/${litterKey}/${puppyId}`, priceVal);
+        window.PUPPY_PRICES = window.PUPPY_PRICES || {};
+        window.PUPPY_PRICES[litterKey] = window.PUPPY_PRICES[litterKey] || {};
+        if (priceVal) window.PUPPY_PRICES[litterKey][puppyId] = priceVal; else delete window.PUPPY_PRICES[litterKey][puppyId];
+      } catch (pe) {
+        showToast('⚠ 분양가 저장 실패 (Firebase 규칙에 puppyPrices 권한이 필요해요): ' + (pe && pe.message || pe));
+        return;
+      }
+    }
     showToast('✅ 정보가 저장됐어요!');
     renderPuppyDetailContent();
     if (typeof renderPuppies === 'function') renderPuppies();
