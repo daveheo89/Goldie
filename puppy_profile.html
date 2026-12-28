@@ -264,6 +264,11 @@
 
         const lt = litterSnap.val();
         const p = (lt.puppies || {})[puppyId];
+        // 🔗 짧은 링크 코드가 있으면 주소창·공유 주소를 짧게 (daveheo89.github.io/Goldie/p?코드)
+        if (p && p.shortCode && /^[a-z0-9]{3,8}$/.test(p.shortCode)) {
+          window.__shortProfileUrl = new URL('p?' + p.shortCode, location.href.split('?')[0].split('#')[0]).href;
+          try { history.replaceState(null, '', window.__shortProfileUrl); } catch (e) {}
+        }
 
         if (!p) {
           document.getElementById('loading-overlay').innerHTML = '<div style="padding:20px; text-align:center;">삭제되거나 존재하지 않는 강아지입니다.</div>';
@@ -561,10 +566,10 @@
       if (navigator.share) {
         navigator.share({
           title: '골디쉼터 분양 프로필',
-          url: window.location.href
+          url: window.__shortProfileUrl || window.location.href
         }).catch(() => {});
       } else {
-        navigator.clipboard.writeText(window.location.href).then(() => {
+        navigator.clipboard.writeText(window.__shortProfileUrl || window.location.href).then(() => {
           alert('프로필 주소가 클립보드에 복사되었습니다.');
         });
       }
