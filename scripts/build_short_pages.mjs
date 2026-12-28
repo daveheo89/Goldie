@@ -21,6 +21,16 @@ function ogImage(photo) {
     : photo;
 }
 
+// 상세 화면의 "이미지 1"과 같은 규칙: 대표 사진(photo)이 있으면 그것, 없으면 media를 order 순으로 정렬해 첫 이미지
+export function firstImage(photo, media) {
+  const ok = u => typeof u === 'string' && /^https:\/\//.test(u);
+  if (ok(photo)) return photo;
+  const list = Object.values(media || {})
+    .filter(v => v && ok(v.src) && (v.type || 'image') === 'image')
+    .sort((a, b) => (typeof a.order === 'number' ? a.order : 999) - (typeof b.order === 'number' ? b.order : 999));
+  return list.length ? list[0].src : '';
+}
+
 export function pageHtml(code, l, p, name, photo) {
   const title = name ? `🐶 ${name} · 골디쉼터 분양 프로필` : '🐶 골디쉼터 분양 프로필';
   const img = ogImage(photo);
@@ -57,7 +67,8 @@ async function main() {
     let name = '', photo = '';
     try {
       const base = `litters/${encodeURIComponent(v.l)}/puppies/${encodeURIComponent(v.p)}`;
-      [name, photo] = await Promise.all([getJson(`${base}/name`), getJson(`${base}/photo`)]);
+      const [n, ph, media] = await Promise.all([getJson(`${base}/name`), getJson(`${base}/photo`), getJson(`${base}/media`)]);
+      name = n; photo = firstImage(ph, media);
     } catch (e) { console.warn('skip details', code, e.message); }
     const html = pageHtml(code, v.l, v.p, typeof name === 'string' ? name.trim() : '', photo);
     const file = path.join(OUT, `${code}.html`);
