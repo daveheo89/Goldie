@@ -15238,7 +15238,7 @@ function getShortProfileUrl(litterKey, puppyId) {
       .then(() => fbSet(`litters/${litterKey}/puppies/${puppyId}/shortCode`, code))
       .catch(e => { delete window.SHORT_LINKS[code]; showToast('⚠ 짧은 링크 저장 실패 (Firebase 규칙에 shortLinks 권한이 필요해요): ' + (e && e.message || e)); });
   }
-  return `https://daveheo89.github.io/Goldie/p?${code}`;
+  return `https://daveheo89.github.io/Goldie/s/${code}`;
 }
 
 window.openPublicPuppyProfileWeb = async function(litterKey, puppyId) {

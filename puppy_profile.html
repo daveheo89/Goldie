@@ -266,7 +266,7 @@
         const p = (lt.puppies || {})[puppyId];
         // 🔗 짧은 링크 코드가 있으면 주소창·공유 주소를 짧게 (daveheo89.github.io/Goldie/p?코드)
         if (p && p.shortCode && /^[a-z0-9]{3,8}$/.test(p.shortCode)) {
-          window.__shortProfileUrl = new URL('p?' + p.shortCode, location.href.split('?')[0].split('#')[0]).href;
+          window.__shortProfileUrl = new URL('s/' + p.shortCode, location.href.split('?')[0].split('#')[0]).href;
           try { history.replaceState(null, '', window.__shortProfileUrl); } catch (e) {}
         }
 

@@ -1,0 +1,37 @@
+name: 짧은 링크 미리보기 페이지
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/build_short_pages.mjs'
+      - '.github/workflows/short-pages.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: short-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: node scripts/build_short_pages.mjs
+      - name: 변경 사항 커밋
+        run: |
+          git add -A s
+          if git diff --cached --quiet; then echo "변경 없음"; exit 0; fi
+          git config user.name "goldie-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "짧은 링크 미리보기 페이지 갱신"
+          git pull --rebase origin main
+          git push

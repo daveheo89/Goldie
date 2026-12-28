@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>골디쉼터</title>
+</head>
+<body style="font-family:sans-serif;text-align:center;padding-top:40vh;color:#475569;">
+<div id="m">페이지를 찾는 중이에요…</div>
+<script>
+// /Goldie/s/<코드> 미리보기 페이지가 아직 안 만들어졌으면 /Goldie/p?<코드> 로 넘겨서 바로 열리게
+(function () {
+  var m = location.pathname.match(/^(.*\/)s\/([a-z0-9]{3,8})(?:\.html)?\/?$/i);
+  if (m) { location.replace(m[1] + 'p?' + m[2].toLowerCase()); return; }
+  document.getElementById('m').textContent = '페이지를 찾을 수 없어요.';
+})();
+</script>
+</body>
+</html>
