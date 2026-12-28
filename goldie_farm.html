@@ -5142,6 +5142,9 @@ function startAllListeners(){
 
   // 견사 배치도
 
+  // 짧은 프로필 링크 목록 (shortLinks/{code} = {l, p}) — 코드 중복 방지·재사용용
+  onValue(ref(db,'shortLinks'), snap=>{ window.SHORT_LINKS = snap.val() || {}; }, error => { console.warn('[shortLinks]', error); });
+
   // 견사 이름 목록 (견사 이름 관리) — 없으면 기본 목록 사용
   onValue(ref(db,'kennelList'), snap=>{
     const v = snap.val();
@@ -15203,9 +15206,44 @@ window.saveDetailSettings = async function(litterKey, puppyId) {
 
 // ── 🌐 고화질 분양 웹 프로필 열기 & 링크 공유 ──
 
+// ── 🔗 짧은 프로필 링크 (daveheo89.github.io/Goldie/p?k7m2) ──
+window.SHORT_LINKS = window.SHORT_LINKS || {};
+const SHORT_CODE_CHARS = 'abcdefghjkmnpqrstuvwxyz23456789';   // 헷갈리는 0 o 1 l i 제외
+function findShortCode(litterKey, puppyId) {
+  const lt = (litters || []).find(l => l._key === litterKey);
+  const pc = lt && lt.puppies && lt.puppies[puppyId] && lt.puppies[puppyId].shortCode;
+  const map = window.SHORT_LINKS || {};
+  if (pc && map[pc] && map[pc].l === litterKey && map[pc].p === puppyId) return pc;
+  for (const c in map) { if (map[c] && map[c].l === litterKey && map[c].p === puppyId) return c; }
+  return null;
+}
+function newShortCode() {
+  const map = window.SHORT_LINKS || {};
+  for (let n = 0; n < 50; n++) {
+    let c = '';
+    for (let i = 0; i < 4; i++) c += SHORT_CODE_CHARS[Math.floor(Math.random() * SHORT_CODE_CHARS.length)];
+    if (!map[c]) return c;
+  }
+  return null;
+}
+// 바로(동기로) 링크를 돌려주고, 새 코드면 저장은 뒤에서 진행 (팝업 차단 방지)
+function getShortProfileUrl(litterKey, puppyId) {
+  const longUrl = `https://daveheo89.github.io/Goldie/puppy_profile.html?litter=${litterKey}&puppy=${puppyId}`;
+  let code = findShortCode(litterKey, puppyId);
+  if (!code) {
+    code = newShortCode();
+    if (!code) return longUrl;
+    window.SHORT_LINKS[code] = { l: litterKey, p: puppyId };
+    fbSet(`shortLinks/${code}`, { l: litterKey, p: puppyId })
+      .then(() => fbSet(`litters/${litterKey}/puppies/${puppyId}/shortCode`, code))
+      .catch(e => { delete window.SHORT_LINKS[code]; showToast('⚠ 짧은 링크 저장 실패 (Firebase 규칙에 shortLinks 권한이 필요해요): ' + (e && e.message || e)); });
+  }
+  return `https://daveheo89.github.io/Goldie/p?${code}`;
+}
+
 window.openPublicPuppyProfileWeb = async function(litterKey, puppyId) {
 
-  const profileUrl = `https://daveheo89.github.io/Goldie/puppy_profile.html?litter=${litterKey}&puppy=${puppyId}`;
+  const profileUrl = getShortProfileUrl(litterKey, puppyId);
 
   
 
