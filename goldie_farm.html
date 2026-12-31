@@ -4987,6 +4987,7 @@ function startAllListeners(){
 
 
     if (__breedingChanged) {
+      syncBreedingFailPublic();
       if(!document.getElementById('tab-breeding').classList.contains('hidden'))renderBreeding();
     }
 
@@ -8346,6 +8347,18 @@ window.undoBreedingFail=async function(key){
   try{ await fbUpdate(`breeding/${key}`,{fail:null}); delete b.fail; showToast('↩ 되돌렸어요'); renderBreeding(); }
   catch(e){ showToast('되돌리기 실패: '+(e.code||e.message)); }
 };
+// 불발·불임 처리한 교배는 공개 사본에 failed 표시만 남겨 puppy_age.html 출산 예정에서 뺀다 (사유는 공개하지 않음)
+async function syncBreedingFailPublic(){
+  try{
+    const pub=(await get(ref(db,'breedingPublic'))).val()||{};
+    const patch={};
+    breedingRecords.forEach(b=>{
+      const p=pub[b._key];
+      if(p && !!b.fail!==!!p.failed) patch[`${b._key}/failed`]=b.fail?true:null;
+    });
+    if(Object.keys(patch).length) await update(ref(db,'breedingPublic'),patch);
+  }catch(e){ console.warn('[breedingPublic failed 표시]',e); }
+}
 function breedingFirstDate(b){
   const raw=Array.isArray(b.matingDates)?b.matingDates:(b.matingDates&&typeof b.matingDates==='object'?Object.values(b.matingDates):[]);
   const ds=(raw.length?raw:[b.matingDate]).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d||'')).sort();

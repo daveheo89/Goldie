@@ -235,13 +235,13 @@ async function fetchDue(headsList){
   const keys=Object.keys(await rest('breedingPublic?shallow=true')||{});
   const lite=(await Promise.all(keys.map(async k=>{
     try{
-      const [due,born]=await Promise.all([rest('breedingPublic/'+k+'/dueDate'),rest('breedingPublic/'+k+'/bornLitterKey')]);
-      return {key:k,dueDate:due||'',bornLitterKey:born||''};
+      const [due,born,failed]=await Promise.all([rest('breedingPublic/'+k+'/dueDate'),rest('breedingPublic/'+k+'/bornLitterKey'),rest('breedingPublic/'+k+'/failed')]);
+      return {key:k,dueDate:due||'',bornLitterKey:born||'',failed:!!failed};
     }catch(e){ return null; }
   }))).filter(Boolean);
   const litterSet=new Set(allLitterKeys);
   const cand=lite.filter(b=>{
-    if(!b.dueDate) return false;
+    if(!b.dueDate||b.failed) return false;                                 // 불발·불임 처리됨
     if(b.bornLitterKey && litterSet.has(b.bornLitterKey)) return false;   // 출산 완료 처리됨
     const n=-daysSince(b.dueDate);                                         // 예정일까지 남은 날
     return !isNaN(n) && n>=-DUE_PAST_DAYS && n<=DUE_FUTURE_DAYS;
