@@ -82,6 +82,30 @@ header .today{font-size:12px;color:var(--gray);margin-top:3px}
   width:100%;margin-top:10px;border:0;background:var(--br);color:var(--bg);
   border-radius:10px;padding:12px;font-size:14px;font-weight:800;cursor:pointer
 }
+#priceBtn{
+  display:block;width:100%;margin-bottom:10px;border:1.5px solid var(--line);background:var(--card);color:var(--br);
+  border-radius:10px;padding:10px;font-size:13px;font-weight:800;cursor:pointer
+}
+#priceBtn.on{border-color:var(--gold);background:rgba(200,147,26,.14)}
+#login{display:none;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:14px}
+#login b{font-size:14px}
+#login .hint{font-size:11px;color:var(--gray);margin-top:4px}
+#login input{width:100%;margin:10px 0;padding:11px;border:1px solid var(--line);border-radius:10px;font-size:16px;background:var(--bg);color:var(--br)}
+#login button{width:100%;border:0;background:var(--br);color:var(--bg);border-radius:10px;padding:12px;font-size:14px;font-weight:800;cursor:pointer}
+#login .msg{font-size:12px;color:var(--late);margin-top:8px}
+.prows{margin-top:14px;border-top:1px dashed var(--line)}
+.prow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.prow:last-child{border-bottom:0;padding-bottom:0}
+.prow .nm{font-size:14px;font-weight:800;min-width:0}
+.prow .nm .m{color:#3B82C4}.prow .nm .f{color:#D9578F}
+.prow .st{display:block;font-size:11px;font-weight:600;color:var(--gray);margin-top:2px}
+.prow.sold .nm{opacity:.55}
+.pbox{text-align:right;flex:none}
+.pbox .u{font-size:12px;font-weight:800;color:var(--gold);margin-left:4px}
+.pin{width:84px;padding:7px 8px;border:1px solid var(--line);border-radius:8px;font-size:16px;font-weight:800;color:var(--gold);background:var(--bg);text-align:right}
+.pin:focus{outline:none;border-color:var(--gold)}
+.pk{font-size:11px;color:var(--gray);min-height:14px;margin-top:2px}
+.pk.ok{color:#16A34A;font-weight:800}.pk.bad{color:var(--late);font-weight:800}
 </style>
 </head>
 <body>
@@ -96,6 +120,14 @@ header .today{font-size:12px;color:var(--gray);margin-top:3px}
     <button id="refreshBtn" onclick="load(true)">🔄</button>
   </div>
 </header>
+<button id="priceBtn" onclick="togglePrice()">💰 분양가 보기 (관리자)</button>
+<div id="login">
+  <b>🔒 관리자 로그인</b>
+  <div class="hint">farm 앱과 같은 비밀번호예요. 한 번 로그인하면 유지돼요.</div>
+  <input type="password" id="pw" placeholder="비밀번호" autocomplete="current-password">
+  <button id="loginBtn">로그인</button>
+  <div class="msg" id="loginMsg"></div>
+</div>
 <div id="status">불러오는 중…</div>
 <div id="newNotice" onclick="togglePanel(true)"></div>
 <div id="panel">
@@ -263,6 +295,54 @@ function initSelIfNeeded(){
   saveSel();
 }
 
+// ───────── 분양가 (로그인한 관리자에게만) ─────────
+// PRICE 는 아래 모듈 스크립트가 채운다. 값은 화면 메모리에만 두고 폰에 저장(캐시)하지 않는다.
+const PRICE={ready:false,admin:false,data:null,login:null,save:null,load:null};
+const PRICE_KEY='goldi_puppy_age_price_on';
+let priceOn=false;
+try{ priceOn = /[?&]price=1/.test(location.search) || localStorage.getItem(PRICE_KEY)==='1'; }catch(e){}
+function togglePrice(){
+  priceOn=!priceOn;
+  try{ localStorage.setItem(PRICE_KEY,priceOn?'1':'0'); }catch(e){}
+  renderPriceUi(); render();
+}
+function renderPriceUi(){
+  const b=document.getElementById('priceBtn');
+  b.classList.toggle('on',priceOn);
+  b.textContent=priceOn?'💰 분양가 숨기기':'💰 분양가 보기 (관리자)';
+  document.getElementById('login').style.display=(priceOn&&PRICE.ready&&!PRICE.admin)?'block':'none';
+}
+function showingPrice(){ return priceOn && PRICE.admin && !!PRICE.data; }
+function priceOf(lk,pid){ const n=Number(((PRICE.data||{})[lk]||{})[pid]); return Number.isFinite(n)&&n>0?n:null; }
+// 만원 단위 입력: "120" → 1,200,000원, "85.5" → 855,000원 (저장은 원 단위)
+function manToWon(v){ const t=String(v==null?'':v).replace(/[^0-9.]/g,''); if(!t) return null; const a=t.split('.'); const n=Number(a[0]+(a.length>1?'.'+a.slice(1).join(''):'')); return Number.isFinite(n)&&n>0?Math.round(n*10000):null; }
+function wonToMan(n){ if(!n) return ''; const m=n/10000; return Number.isInteger(m)?m.toLocaleString('ko-KR'):String(Math.round(m*10000)/10000); }
+function manClean(v){ let t=String(v==null?'':v).replace(/[^0-9.]/g,''); const i=t.indexOf('.'); if(i>=0) t=t.slice(0,i+1)+t.slice(i+1).replace(/\./g,'').slice(0,4); const [a,b]=t.split('.'); const ai=(a||'').replace(/^0+(?=\d)/,''); return (ai?Number(ai).toLocaleString('ko-KR'):(b!=null?'0':''))+(b!=null?'.'+b:''); }
+function fullWon(n){ return n?'= '+Number(n).toLocaleString('ko-KR')+'원':''; }
+function priceRow(lk,p){
+  const sx=p.sex==='male'?'<span class="m">♂</span> ':(p.sex==='female'?'<span class="f">♀</span> ':'');
+  const pr=priceOf(lk,p.id);
+  const box=p.status==='승격됨'?'':`<div class="pbox"><input class="pin" type="text" inputmode="decimal" enterkeyhint="done" placeholder="미입력" value="${pr?wonToMan(pr):''}" data-lk="${esc(lk)}" data-pid="${esc(p.id)}"><span class="u">만원</span><div class="pk">${fullWon(pr)}</div></div>`;
+  return `<div class="prow ${p.status==='분양 완료'?'sold':''}"><div class="nm">${sx}${esc(p.name||'미지정')}<span class="st">${esc(p.status)}</span></div>${box}</div>`;
+}
+async function savePrice(inp){
+  const lk=inp.dataset.lk, pid=inp.dataset.pid, hint=inp.parentElement.querySelector('.pk');
+  const val=manToWon(inp.value), old=priceOf(lk,pid);
+  if(val===old) return;
+  hint.className='pk'; hint.textContent='저장 중…';
+  const put=v=>{ const l=PRICE.data[lk]||(PRICE.data[lk]={}); if(v) l[pid]=v; else delete l[pid]; };
+  put(val);
+  try{
+    await PRICE.save(lk,pid,val);
+    inp.value=val?wonToMan(val):'';
+    hint.className='pk ok'; hint.textContent=val?'✓ 저장됨':'✓ 지움';
+    setTimeout(()=>{ hint.className='pk'; hint.textContent=fullWon(priceOf(lk,pid)); },2000);
+  }catch(e){
+    put(old);
+    hint.className='pk bad'; hint.textContent='⚠ 저장 실패';
+  }
+}
+
 // ───────── 렌더링 ─────────
 function dueCard(b){
   const n=-daysSince(b.dueDate);                 // 남은 날 (양수=앞으로, 0=오늘, 음수=지남)
@@ -286,7 +366,12 @@ function dueCard(b){
   </section>`;
 }
 
+let renderLater=false;
 function render(){
+  // 분양가를 입력하는 중에는 화면을 다시 그리지 않는다 (입력값이 사라지지 않게)
+  const ae=document.activeElement;
+  if(ae&&ae.classList&&ae.classList.contains('pin')){ renderLater=true; return; }
+  renderLater=false;
   const nw=new Date();
   document.getElementById('today').textContent=nw.getFullYear()+'.'+String(nw.getMonth()+1).padStart(2,'0')+'.'+String(nw.getDate()).padStart(2,'0')+' 기준';
   const list=document.getElementById('list');
@@ -320,7 +405,9 @@ function render(){
         <div class="l-title">🐾 ${esc(title)}</div>
         <div class="l-sub">${esc(parents)} · ${d.puppies.length}마리</div>
         <div class="badges">${badges}</div>${nob}
-        ${pups?`<div class="pups">${pups}</div>`:''}
+        ${showingPrice()
+          ? (d.puppies.length?`<div class="prows">${d.puppies.map(p=>priceRow(h.key,p)).join('')}</div>`:'')
+          : (pups?`<div class="pups">${pups}</div>`:'')}
       </section>`;
     }).join('');
   }
@@ -414,17 +501,66 @@ async function load(manual){
   }finally{ btn.disabled=false; }
 }
 
+const listEl=document.getElementById('list');
+listEl.addEventListener('input',e=>{ const i=e.target.closest('.pin'); if(!i) return; i.value=manClean(i.value); const h=i.parentElement.querySelector('.pk'); h.className='pk'; h.textContent=fullWon(manToWon(i.value)); });
+listEl.addEventListener('keydown',e=>{ if(e.key==='Enter'&&e.target.classList.contains('pin')) e.target.blur(); });
+listEl.addEventListener('focusout',async e=>{
+  if(!e.target.classList.contains('pin')) return;
+  await savePrice(e.target);
+  if(renderLater) setTimeout(render,0);
+});
+async function doLogin(){
+  const pw=document.getElementById('pw'), msg=document.getElementById('loginMsg');
+  if(!pw.value||!PRICE.login) return;
+  msg.textContent='';
+  try{ await PRICE.login(pw.value); pw.value=''; }
+  catch(e){ msg.textContent='로그인 실패: 비밀번호를 확인해 주세요.'; }
+}
+document.getElementById('loginBtn').onclick=doLogin;
+document.getElementById('pw').onkeydown=e=>{ if(e.key==='Enter') doLogin(); };
+
 // 날짜가 바뀐 뒤 앱으로 돌아오면 D+ 숫자를 다시 계산
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden) render(); });
 
 // 시작: 저장된 선택·정보를 먼저 보여주고 곧바로 최신 정보로 갱신
 (function start(){
   sel=loadSel();
+  renderPriceUi();
   const had=loadCache();
   render();
   if(had) setStatus('저장된 정보 표시 중 · 최신 정보 확인 중…');
   load(false);
 })();
+</script>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getDatabase, ref, get, set } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+const app = initializeApp({
+  apiKey: "AIzaSyBYR0-f6YVw_pGSlfOqPNP_UyT_VcHWntk",
+  authDomain: "goldie-shelter-d6c81.firebaseapp.com",
+  databaseURL: "https://goldie-shelter-d6c81-default-rtdb.firebaseio.com",
+  projectId: "goldie-shelter-d6c81",
+  storageBucket: "goldie-shelter-d6c81.firebasestorage.app",
+  messagingSenderId: "1071275996614",
+  appId: "1:1071275996614:web:e39eb145b23ea6e02ae947"
+});
+const db=getDatabase(app), auth=getAuth(app);
+const ADMIN_EMAIL='admin@goldie-shelter-d6c81.firebaseapp.com';
+PRICE.login=async pw=>{ await setPersistence(auth,browserLocalPersistence); await signInWithEmailAndPassword(auth,ADMIN_EMAIL,pw); };
+PRICE.save=(lk,pid,val)=>set(ref(db,`puppyPrices/${lk}/${pid}`),val);
+onAuthStateChanged(auth,async user=>{
+  PRICE.ready=true;
+  PRICE.admin=!!user&&user.email===ADMIN_EMAIL;
+  PRICE.data=null;
+  if(PRICE.admin){
+    try{ PRICE.data=(await get(ref(db,'puppyPrices'))).val()||{}; }
+    catch(e){ console.warn('[puppyPrices]',e); setStatus('분양가를 불러오지 못했습니다',true); }
+  }
+  renderPriceUi(); render();
+});
 </script>
 </body>
 </html>
