@@ -157,7 +157,11 @@ set('sdl',1,'18:40 야식 포장','19:30 야식 포장','저녁 먹고 들어가
 const order=['bok','huga','cho','mus','in','bird','fish','sdl'];
 const day=order.map(id=>items.find(p=>p.id===id&&p.d===1)).filter(Boolean),rest=items.filter(p=>!day.includes(p));
 items.splice(0,items.length,...day,...rest);return items;}
-today(P0);
+function park(items){
+if(items.some(p=>p.id==='park'))return items;
+const x={id:'park',d:1,n:'다호 앞 공영주차장',t:'13:00 주차',lat:35.9875,lng:126.7131,a:'군산시 구영7길 101 앞',h:'무료 후기 있음 · 현장 요금판 확인',m:'차를 두고 걸어서 원도심 구경',tip:'꽉 찼으면 근대역사박물관 무료 주차장(해망로 240)으로 가세요.'};
+const i=items.findIndex(p=>p.id==='cho'&&p.d===1);if(i<0)items.push(x);else items.splice(i,0,x);return items;}
+today(P0);park(P0);
 const $=id=>document.getElementById(id);
 const clone=x=>JSON.parse(JSON.stringify(x));
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -189,7 +193,7 @@ const outside=p=>p.lat>B.n||p.lat<B.s||p.lng<B.w||p.lng>B.e;
 const nudge={bokjip:[40,-4],sdl:[26,6],lee:[42,10],han:[4,-8],cho:[-4,-46],il:[-8,6]};
 const off={han:[-26,8,'end'],gi:[-16,-26,'end'],pizza:[24,34,'start'],il:[-26,14,'end'],cho:[-26,2,'end'],in:[26,-12,'start'],out:[26,-12,'start']};
 const col=p=>p.k==='stay'?'#16212a':p.d===0?'#8a959e':(p.d===1?'var(--d1)':'var(--d2)');
-const short=p=>p.id==='bird'?'금강 하굿둑':p.id==='sun'?'장자도 주차장':p.n.replace(' (꽃새우버거)','').replace('게스트하우스 ','');
+const short=p=>p.id==='park'?'주차':p.id==='bird'?'금강 하굿둑':p.id==='sun'?'장자도 주차장':p.n.replace(' (꽃새우버거)','').replace('게스트하우스 ','');
 const ordered=()=>[1,2,0].flatMap(d=>P.filter(p=>p.d===d));
 function numbers(){const m=new Map();let n=0;ordered().forEach(p=>m.set(p,p.k==='stay'?'숙':++n));return m;}
 function pos(){const m=new Map();let k=0;ordered().filter(has).forEach(p=>{if(outside(p))m.set(p,[70+190*k++,756]);else{const d=nudge[p.id]||[0,0];m.set(p,[X(p.lng)+d[0],Y(p.lat)+d[1]]);}});return m;}
@@ -212,7 +216,7 @@ const m=new naver.maps.Marker({map,position:ll(p),title:p.n,icon:{content:`<div 
 naver.maps.Event.addListener(m,'click',()=>{if(!placing)select(p.id);});layers.push(m);});}
 $('legend').innerHTML=ordered().map(p=>`<button data-id="${p.id}"><span class="dot" style="background:${col(p)}">${no.get(p)}</span><span>${esc(p.n)}<small>${p.d?p.d+'일차 · ':''}${esc(p.t)}</small></span></button>`).join('');}
 
-const q=p=>p.id==='bird'?encodeURIComponent('금강미래체험관'):p.id==='sun'?encodeURIComponent('장자도 공영주차장'):encodeURIComponent('군산 '+p.n.replace(' (꽃새우버거)','').replace(' 나운점',' 군산점'));
+const q=p=>p.id==='park'?encodeURIComponent('군산 구영7길 101'):p.id==='bird'?encodeURIComponent('금강미래체험관'):p.id==='sun'?encodeURIComponent('장자도 공영주차장'):encodeURIComponent('군산 '+p.n.replace(' (꽃새우버거)','').replace(' 나운점',' 군산점'));
 const field=(p,k,label,area)=>`<label>${label}${area?`<textarea rows="2" data-f="${k}" data-id="${p.id}" maxlength="300">${esc(p[k])}</textarea>`:`<input data-f="${k}" data-id="${p.id}" value="${esc(p[k])}" maxlength="80">`}</label>`;
 const editor=p=>`<div class="edit">${field(p,'n','이름')}${field(p,'t','시간')}${field(p,'tip','메모',true)}
 <label>날짜<select data-f="d" data-id="${p.id}">${[[1,'1일차 (토)'],[2,'2일차 (일)'],[0,'후보']].map(([v,t])=>`<option value="${v}"${p.d===v?' selected':''}>${t}</option>`).join('')}</select></label>
@@ -226,15 +230,16 @@ function drawDays(){const no=numbers();
 $('days').innerHTML=[[1,'1일차 · 1월 2일 토요일'],[2,'2일차 · 1월 3일 일요일'],[0,'후보 · 이번 일정에서 뺀 곳']].map(([d,t])=>{const l=P.filter(p=>p.d===d);
 return `<div class="daytitle"><h2 style="font-size:24px">${t}</h2></div><div class="flow">${l.map((p,i)=>card(p,no.get(p))+(d&&l[i+1]?legHtml(p,l[i+1],d):(!d?'<div style="height:12px"></div>':''))).join('')||'<p class="status">아직 없어요</p>'}</div>`;}).join('');}
 const up9=(l,v)=>v<9?today(l):l;
+const up10=(l,v)=>v<10?park(l):l;
 const render=()=>{drawMap();drawDays();};
 
 let chain=Promise.resolve();
-function save(){const data={items:clone(P),v:9};
+function save(){const data={items:clone(P),v:10};
 if(db){$('status').textContent='저장 중…';chain=chain.then(()=>db.doc('trip/plan').set(data)).then(()=>{$('status').textContent='저장됐어요';},()=>{local(data);$('status').textContent='계정에 저장하지 못해 이 기기에만 저장했어요';});}
 else $('status').textContent=local(data)?'이 기기에만 저장됐어요':'저장할 수 없어요. 화면을 닫으면 사라져요';}
 function local(d){try{localStorage.setItem('gunsan-plan-naver',JSON.stringify(d));return true;}catch(e){return false;}}
 function start(msg){if(ready)return;ready=true;$('editbtn').disabled=false;$('status').textContent=msg;}
-function offline(){if(ready)return;db=null;try{const d=JSON.parse(localStorage.getItem('gunsan-plan-naver'));if(d&&Array.isArray(d.items)){P=up9(addEmuk(addBok(addSdl(addLee(addMuseum(upgrade(clean(d.items),d.v||1),d.v||1),d.v||1),d.v||1),d.v||1),d.v||1),d.v||1);render();}}catch(e){}start('수정 내용은 이 기기에만 저장돼요');}
+function offline(){if(ready)return;db=null;try{const d=JSON.parse(localStorage.getItem('gunsan-plan-naver'));if(d&&Array.isArray(d.items)){P=up10(up9(addEmuk(addBok(addSdl(addLee(addMuseum(upgrade(clean(d.items),d.v||1),d.v||1),d.v||1),d.v||1),d.v||1),d.v||1),d.v||1),d.v||1);render();}}catch(e){}start('수정 내용은 이 기기에만 저장돼요');}
 render();
 offline();
 const byId=id=>P.find(p=>p.id===id);
