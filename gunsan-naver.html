@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>군산 1박 2일 맛집 지도</title>
+<meta name="claude:search" content="군산 1박 2일 여행을 위한 맛집 지도 페이지. 그림 지도 위에 숙소와 식당 위치를 번호 핀으로 표시하고, 날짜별 추천 동선과 가게별 메뉴, 영업시간, 팁, 지도 앱 바로가기를 카드로 보여준다. 여행 일정표이자 맛집 리스트.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121a20);--ink:light-dark(#16212a,#e9eef2);--sub:light-dark(#55626d,#9fb0bd);--sea:light-dark(#2a6f8e,#1d4f66);--land:light-dark(#eef1ec,#1b252c);--line:light-dark(#d9dfe3,#2c3a44);--brick:#c2412b;--d1:#c2412b;--d2:light-dark(#2a6f8e,#5fb0d3);--card:light-dark(#f6f8f9,#18222a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Gothic A1",system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}
+.wrap{max-width:1240px;margin:0 auto;padding:0 18px}
+h1,h2{font-weight:800;line-height:1.1;margin:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script>window.navermap_authFailure=function(){window.__auth=1;var e=document.getElementById("maperr");if(e){e.hidden=false;e.textContent="네이버 지도 인증에 실패했어요. 콘솔의 Web 서비스 URL에 https://daveheo89.github.io 가 등록됐는지 확인해 주세요.";}};</script>
+<script src="https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=blcgy2e03t&submodules=geocoder"></script>
+</head>
+<body>
+
+<style>
+header{background:var(--sea);color:#fff;padding:28px 0 22px}
+header h1{font-size:clamp(32px,6vw,48px)}
+header p{margin:8px 0 0;opacity:.9}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.chip{background:rgba(255,255,255,.16);border-radius:999px;padding:5px 12px;font-size:14px}
+</style>
+<header><div class="wrap">
+<h1>군산 맛집 지도</h1>
+<p>1월 2일(토) ~ 3일(일), 1박 2일 · 숙소 게스트하우스 다호</p>
+<div class="chips"><span class="chip">토요일 11시 도착 · 선유도</span><span class="chip">일요일 초원사진관</span><span class="chip">직접 수정 가능</span></div>
+</div></header>
+
+<style>
+.mapband{background:var(--land);border-bottom:1px solid var(--line)}
+.mapgrid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:22px;padding:22px 18px;max-width:1240px;margin:0 auto}
+@media(max-width:820px){.mapgrid{grid-template-columns:minmax(0,1fr)}}
+#map{width:100%;height:auto;display:block;border-radius:14px;background:var(--bg);border:1px solid var(--line)}
+#map .pin{cursor:pointer}
+#map .pin:focus{outline:none}
+#map .pin:focus circle,#map .pin.on circle{stroke:var(--ink);stroke-width:4}
+.legend{display:flex;flex-direction:column;gap:6px;font-size:15px}
+.legend button{all:unset;display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:10px;cursor:pointer;min-height:44px}
+.legend button:hover,.legend button.on{background:var(--bg)}
+.legend button:focus-visible{outline:2px solid var(--sea)}
+.dot{flex:none;width:28px;height:28px;border-radius:50%;color:#fff;font-weight:800;font-size:14px;display:grid;place-items:center}
+.legend small{color:var(--sub);display:block;font-size:13px}
+.note{font-size:13px;color:var(--sub);margin:4px 2px 0}
+</style>
+<section class="mapband">
+<div class="mapgrid">
+<div>
+<div class="tools" style="margin:0 0 8px"><button class="b" id="fitcity">시내 보기</button><button class="b" id="fitall">전체 보기</button></div>
+<div id="nmap" role="img" aria-label="군산 맛집 네이버 지도"></div>
+<p id="maperr" role="alert" hidden></p>
+<p class="note">점선은 방문 순서를 이은 직선이에요. 실제 길찾기는 카드의 네이버지도 버튼을 쓰세요.</p>
+</div>
+<div class="legend" id="legend"></div>
+</div>
+</section>
+
+<style>
+.days{padding:30px 0 10px}
+.days h2{font-size:clamp(26px,4vw,36px);margin-bottom:6px}
+.daytitle{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:26px 0 12px}
+.daytitle span{color:var(--sub);font-size:15px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:14px}
+.flow{display:flex;flex-direction:column;gap:0;max-width:680px}
+.flow .card{margin:0}
+.leg{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;margin:0 0 0 30px;padding:12px 0 12px 22px;border-left:3px dashed var(--c);font-size:15px}
+.leg b{color:var(--c)}.leg span{color:var(--sub);font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 16px 14px;display:flex;flex-direction:column;gap:8px;scroll-margin-top:16px}
+.card.on{border-color:var(--ink)}
+.top{display:flex;gap:12px;align-items:center}
+.top h3{margin:0;font-size:20px;line-height:1.2}
+.time{font-size:13px;color:var(--sub)}
+.card p{margin:0}
+.meta{font-size:14px;color:var(--sub);display:grid;gap:2px}
+.warn{font-size:14px;color:var(--brick);font-weight:600}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;padding-top:6px}
+.btns a{text-decoration:none;font-size:14px;font-weight:600;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 12px;min-height:44px;display:inline-flex;align-items:center}
+.btns a:focus-visible{outline:2px solid var(--sea)}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:14px}
+button.b{font:600 14px/1.2 inherit;font-family:inherit;color:var(--ink);border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 12px;min-height:44px;cursor:pointer}
+button.b.main{background:var(--sea);border-color:var(--sea);color:#fff}
+button.b:disabled{opacity:.5}
+.status{font-size:13px;color:var(--sub)}
+.edit{display:grid;gap:8px;border-top:1px dashed var(--line);padding-top:10px}
+.edit label,#addbox label{display:grid;gap:2px;font-size:13px;color:var(--sub)}
+.edit input,.edit select,.edit textarea,#addbox input,#addbox select,#addbox textarea{font:16px/1.4 inherit;font-family:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px;width:100%}
+.edit .row{display:flex;gap:6px;flex-wrap:wrap}
+#addbox{display:grid;gap:8px;max-width:680px;margin-top:20px}
+#addbox[hidden],#banner[hidden]{display:none}
+#banner{position:sticky;top:0;z-index:5;background:var(--brick);color:#fff;padding:10px 18px;display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap}
+#map.placing{cursor:crosshair;outline:3px solid var(--brick)}
+#nmap{width:100%;height:min(70vh,560px);border-radius:14px;border:1px solid var(--line);background:var(--bg)}
+#nmap.placing{outline:3px solid var(--brick)}
+.mk{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;color:#fff;font:800 14px/1 sans-serif;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4);cursor:pointer}
+.legend{max-height:560px;overflow:auto}
+#maperr{color:var(--brick);font-size:14px}#maperr[hidden]{display:none}
+footer{padding:28px 0 40px;color:var(--sub);font-size:13px}
+</style>
+<div id="banner" hidden><span id="bannertext"></span><button class="b" id="cancelplace">취소</button></div>
+<section class="days wrap">
+<h2>추천 동선</h2>
+<p style="color:var(--sub);margin:0">이동 시간은 거리로 어림잡은 값이에요. 선유도 낙조(17시 반쯤)는 저녁 시간 때문에 일정에서 뺐어요.</p>
+<div class="tools"><button class="b main" id="editbtn" disabled>일정 수정</button><button class="b" id="resetbtn" hidden>처음 일정으로</button><span class="status" id="status" role="status">저장된 일정을 불러오는 중…</span></div>
+<div id="days"></div>
+<form id="addbox" hidden>
+<h2 style="font-size:22px">장소 추가</h2>
+<label>이름<input name="n" required maxlength="40"></label>
+<label>날짜<select name="d"><option value="1">1일차 (토)</option><option value="2">2일차 (일)</option><option value="0">후보</option></select></label>
+<label>시간<input name="t" maxlength="30" placeholder="예: 15:00"></label>
+<label>주소<input name="a" maxlength="80"></label>
+<label>메모<textarea name="tip" rows="2" maxlength="300"></textarea></label>
+<button class="b main">추가하기</button>
+<span class="status">추가한 뒤 카드의 "지도에 위치 찍기"를 누르면 핀과 이동 시간이 생겨요.</span>
+</form>
+</section>
+<footer class="wrap">영업시간과 휴무는 가게 사정에 따라 바뀔 수 있어요. 출발 전에 전화나 지도 앱에서 한 번 더 확인하세요.</footer>
+
+<script>
+{
+const P0=[
+{id:'bok',d:1,n:'복성루',t:'11:00 도착 · 점심',lat:35.97816,lng:126.71576,a:'군산시 월명로 382',h:'10:00~16:00 · 일요일 휴무 · 063-445-8412',m:'짬뽕, 물짜장, 잡채밥',tip:'군산 3대 짬뽕집. 주말엔 1시간 넘게 기다릴 수 있어요. 늦어지면 선유도 시간이 줄어요.',sun:1},
+{id:'huga',d:1,n:'키친후가 (꽃새우버거)',t:'12:30 포장',lat:35.9650,lng:126.7330,a:'군산시 양안로 32',h:'11:00~19:30 · 일요일 휴무 · 0507-1447-1221',m:'새우폭탄버거 (꽃새우 12마리 + 치즈누룽지)',tip:'포장해서 선유도에서 간식으로. 매장 옆에 주차장이 있어요.',sun:1},
+{id:'sun',d:1,n:'선유도',t:'13:40~16:30',lat:35.8136,lng:126.4118,a:'군산시 옥도면 선유도',h:'상시 개방',m:'장자도 대장봉 → 옥돌해변 데크길 → 선유도 해수욕장·망주봉',tip:'자가용으로 새만금방조제를 지나 다리로 들어가요. 장자도나 해수욕장 주변에 주차하세요.'},
+{id:'fish',d:1,n:'군산수산물종합센터',t:'17:20 저녁 (회)',lat:35.99399,lng:126.70474,a:'군산시 내항2길 216',h:'07:00~20:00 · 매주 화요일 휴무 · 063-442-4822',m:'1층에서 활어 고르고 2층 상차림 식당에서 회',tip:'20시에 닫아요. 선유도에서 16:30에는 출발하세요.'},
+{id:'in',d:1,k:'stay',n:'게스트하우스 다호',t:'19:00 체크인',lat:35.9873,lng:126.7128,a:'군산시 구영7길 101',h:'체크인 15:00부터 · 체크아웃 11:00',m:'적산가옥을 고친 게스트하우스',tip:'원도심 한가운데라 일흥옥, 초원사진관까지 걸어서 다녀요.'},
+{id:'il',d:2,n:'일흥옥',t:'08:00 아침',lat:35.9862,lng:126.7098,a:'군산시 구영7길 25',h:'아침 일찍 열어 오후에 닫아요 (후기 기준)',m:'군산식 콩나물국밥, 모주',tip:'1975년 문을 연 백년가게. 숙소에서 걸어서 약 5분.'},
+{id:'cho',d:2,n:'초원사진관',t:'09:00 산책',lat:35.9871,lng:126.7103,a:'군산시 구영2길 12-1',h:'09:00~21:30 (월 ~18:00) · 1·3번째 월요일 휴무 · 무료',m:'영화 「8월의 크리스마스」 촬영지',tip:'전용 주차장이 없으니 숙소에 차를 두고 걸어가세요.'},
+{id:'out',d:2,k:'stay',n:'게스트하우스 다호',t:'11:00 체크아웃',lat:35.9873,lng:126.7128,a:'군산시 구영7길 101',h:'체크아웃 11:00',m:'짐 챙겨 출발',tip:''},
+{id:'pizza',d:2,n:'지정환피자 나운점',t:'11:30 점심',lat:35.9688,lng:126.7040,a:'군산시 나운로 67',h:'11:00~22:50 · 063-466-2119',m:'퍼펙트골드, 임실치즈 피자',tip:'포장해서 가도 돼요.'},
+{id:'hot',d:2,n:'중동호떡',t:'13:00 디저트',lat:35.98247,lng:126.72243,a:'군산시 서래로 52',h:'월~토 10:00~19:00 · 일 13:00~18:00 · 063-445-0849',m:'중동호떡, 뽕잎크림치즈호떡',tip:'일요일은 1시에 열어요.'},
+{id:'gi',d:0,n:'청기와집',t:'후보 · 저녁 대안',lat:35.9700,lng:126.7020,a:'군산시 상신5길 5-6',h:'11:00~21:00 · 매월 1·3번째 월요일 휴무 · 063-466-4575',m:'멸치회무침, 멍게비빔밥, 생삼겹',tip:'멸치회는 제철이 따로 있으니 전화로 확인하세요.'},
+{id:'hong',d:0,n:'홍집',t:'후보 · 2차 술집',lat:35.9845,lng:126.7195,a:'군산시 동신영길 47-3',h:'영업시간은 방문 전에 확인하세요',m:'술을 시키면 안주가 계속 나오는 술집',tip:'숙소와 가까워 첫날 마무리로 좋아요.'}
+];
+const $=id=>document.getElementById(id);
+const clone=x=>JSON.parse(JSON.stringify(x));
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const str=(v,n=300)=>typeof v==='string'?v.slice(0,n):'';
+const clean=list=>list.filter(p=>p&&typeof p==='object').slice(0,60).map(p=>{const o={id:str(p.id,40).replace(/[^\w-]/g,''),d:[0,1,2].includes(p.d)?p.d:0};
+['n','t','a','h','m','tip'].forEach(k=>o[k]=str(p[k]));if(p.k==='stay')o.k='stay';if(p.moved)o.moved=1;if(p.sun)o.sun=1;
+if(Number.isFinite(p.lat)&&Number.isFinite(p.lng)){o.lat=p.lat;o.lng=p.lng;}return o;});
+let P=clone(P0),editing=false,placing=null,db=null,ready=false;
+
+const B={n:35.997,s:35.960,w:126.695,e:126.742};
+const X=g=>(g-B.w)/(B.e-B.w)*1000, Y=l=>(B.n-l)/(B.n-B.s)*860;
+const has=p=>p.lat!==undefined;
+const outside=p=>p.lat>B.n||p.lat<B.s||p.lng<B.w||p.lng>B.e;
+const nudge={cho:[-4,-46],il:[-8,6]};
+const off={gi:[-16,-26,'end'],pizza:[24,34,'start'],il:[-26,14,'end'],cho:[-26,2,'end'],in:[26,-12,'start'],out:[26,-12,'start']};
+const col=p=>p.k==='stay'?'#16212a':p.d===0?'#8a959e':(p.d===1?'var(--d1)':'var(--d2)');
+const short=p=>p.n.replace(' (꽃새우버거)','').replace('게스트하우스 ','');
+const ordered=()=>[1,2,0].flatMap(d=>P.filter(p=>p.d===d));
+function numbers(){const m=new Map();let n=0;ordered().forEach(p=>m.set(p,p.k==='stay'?'숙':++n));return m;}
+function pos(){const m=new Map();let k=0;ordered().filter(has).forEach(p=>{if(outside(p))m.set(p,[70+190*k++,756]);else{const d=nudge[p.id]||[0,0];m.set(p,[X(p.lng)+d[0],Y(p.lat)+d[1]]);}});return m;}
+function km(a,b){const r=Math.PI/180,x=(b.lng-a.lng)*r*Math.cos((a.lat+b.lat)*r/2),y=(b.lat-a.lat)*r;return Math.hypot(x,y)*6371*1.3;}
+function leg(a,b){if(!has(a)||!has(b))return null;const d=km(a,b);
+if(d<0.08)return{short:'바로 옆',text:'바로 옆',d};
+const car=Math.round(d>15?5+d*0.95:3+d*2.8),walk=Math.max(1,Math.round(d*12.8));
+if(d<=0.8)return{short:'도보 '+walk+'분',text:'걸어서 약 '+walk+'분',d};
+return{short:'차 '+car+'분',text:'차로 약 '+car+'분'+(d<=1.6?' · 걸어서 약 '+walk+'분':''),d};}
+
+const mapEl=$('nmap');let map=null,layers=[];
+const ll=p=>new naver.maps.LatLng(p.lat,p.lng);
+function fit(all){if(!map)return;const list=P.filter(p=>has(p)&&(all||!outside(p)));if(!list.length)return;const bd=new naver.maps.LatLngBounds(ll(list[0]),ll(list[0]));list.forEach(p=>bd.extend(ll(p)));map.fitBounds(bd,{top:40,right:30,bottom:30,left:30});}
+function drawMap(){const no=numbers();
+if(map){layers.forEach(x=>x.setMap(null));layers=[];
+[1,2].forEach(d=>{const l=P.filter(p=>p.d===d&&has(p));if(l.length>1)layers.push(new naver.maps.Polyline({map,path:l.map(ll),strokeColor:d===1?'#c2412b':'#2a6f8e',strokeWeight:3,strokeStyle:'shortdash',strokeOpacity:.8}));});
+const drawn=new Set();ordered().filter(has).forEach(p=>{const key=p.lat+','+p.lng;if(drawn.has(key))return;drawn.add(key);
+const c=p.k==='stay'?'#16212a':p.d===0?'#8a959e':p.d===1?'#c2412b':'#2a6f8e';
+const m=new naver.maps.Marker({map,position:ll(p),title:p.n,icon:{content:`<div class="mk" style="background:${c}">${no.get(p)}</div>`,anchor:new naver.maps.Point(16,16)}});
+naver.maps.Event.addListener(m,'click',()=>{if(!placing)select(p.id);});layers.push(m);});}
+$('legend').innerHTML=ordered().map(p=>`<button data-id="${p.id}"><span class="dot" style="background:${col(p)}">${no.get(p)}</span><span>${esc(p.n)}<small>${p.d?p.d+'일차 · ':''}${esc(p.t)}</small></span></button>`).join('');}
+
+const q=p=>encodeURIComponent('군산 '+p.n.replace(' (꽃새우버거)','').replace(' 나운점',' 군산점'));
+const field=(p,k,label,area)=>`<label>${label}${area?`<textarea rows="2" data-f="${k}" data-id="${p.id}" maxlength="300">${esc(p[k])}</textarea>`:`<input data-f="${k}" data-id="${p.id}" value="${esc(p[k])}" maxlength="80">`}</label>`;
+const editor=p=>`<div class="edit">${field(p,'n','이름')}${field(p,'t','시간')}${field(p,'tip','메모',true)}
+<label>날짜<select data-f="d" data-id="${p.id}">${[[1,'1일차 (토)'],[2,'2일차 (일)'],[0,'후보']].map(([v,t])=>`<option value="${v}"${p.d===v?' selected':''}>${t}</option>`).join('')}</select></label>
+<div class="row"><button class="b" data-act="up" data-id="${p.id}">▲ 위로</button><button class="b" data-act="down" data-id="${p.id}">▼ 아래로</button><button class="b" data-act="place" data-id="${p.id}">지도에 위치 찍기</button><button class="b" data-act="del" data-id="${p.id}">삭제</button></div></div>`;
+const card=(p,no)=>`<article class="card" id="c-${p.id}"><div class="top"><span class="dot" style="background:${col(p)}">${no}</span><div><div class="time">${esc(p.t)}</div><h3>${esc(p.n)}</h3></div></div>
+${p.m?`<p>${esc(p.m)}</p>`:''}<p class="tip" style="font-size:15px">${esc(p.tip)}</p>${p.sun&&p.d===2?'<p class="warn">일요일 휴무라 2일차에는 갈 수 없어요</p>':p.sun?'<p class="warn">일요일 휴무</p>':''}
+<div class="meta"><span>${esc(p.a)}</span><span>${esc(p.h)}</span></div>
+<div class="btns"><a href="https://map.naver.com/p/search/${q(p)}">네이버지도</a><a href="https://map.kakao.com/link/search/${q(p)}">카카오맵</a></div>${editing?editor(p):''}</article>`;
+function legHtml(a,b,d){const l=leg(a,b);return `<div class="leg" style="--c:${d===1?'var(--d1)':'var(--d2)'}">${l?`<b>${esc(l.text)}</b><span>${esc(short(a))} → ${esc(short(b))}${l.d>=0.08?' · 약 '+l.d.toFixed(1)+'km':''}</span>`:'<span>위치를 찍으면 이동 시간이 나와요</span>'}</div>`;}
+function drawDays(){const no=numbers();
+$('days').innerHTML=[[1,'1일차 · 1월 2일 토요일'],[2,'2일차 · 1월 3일 일요일'],[0,'후보 · 이번 일정에서 뺀 곳']].map(([d,t])=>{const l=P.filter(p=>p.d===d);
+return `<div class="daytitle"><h2 style="font-size:24px">${t}</h2></div><div class="flow">${l.map((p,i)=>card(p,no.get(p))+(d&&l[i+1]?legHtml(p,l[i+1],d):(!d?'<div style="height:12px"></div>':''))).join('')||'<p class="status">아직 없어요</p>'}</div>`;}).join('');}
+const render=()=>{drawMap();drawDays();};
+
+let chain=Promise.resolve();
+function save(){const data={items:clone(P)};
+if(db){$('status').textContent='저장 중…';chain=chain.then(()=>db.doc('trip/plan').set(data)).then(()=>{$('status').textContent='저장됐어요';},()=>{local(data);$('status').textContent='계정에 저장하지 못해 이 기기에만 저장했어요';});}
+else $('status').textContent=local(data)?'이 기기에만 저장됐어요':'저장할 수 없어요. 화면을 닫으면 사라져요';}
+function local(d){try{localStorage.setItem('gunsan-plan-naver',JSON.stringify(d));return true;}catch(e){return false;}}
+function start(msg){if(ready)return;ready=true;$('editbtn').disabled=false;$('status').textContent=msg;}
+function offline(){if(ready)return;db=null;try{const d=JSON.parse(localStorage.getItem('gunsan-plan-naver'));if(d&&Array.isArray(d.items)){P=clean(d.items);render();}}catch(e){}start('수정 내용은 이 기기에만 저장돼요');}
+render();
+offline();
+const byId=id=>P.find(p=>p.id===id);
+let coded=false;
+function geocode(){if(coded||!window.naver||!naver.maps.Service)return;coded=true;P0.filter(d=>d.id!=='sun').forEach(d=>{naver.maps.Service.geocode({query:'전북 '+d.a},(st,res)=>{const a=res&&res.v2&&res.v2.addresses&&res.v2.addresses[0];if(st!==naver.maps.Service.Status.OK||!a)return;
+const lat=+a.y,lng=+a.x;d.lat=lat;d.lng=lng;const p=byId(d.id);if(p&&!p.moved){p.lat=lat;p.lng=lng;drawMap();drawDays();fit(false);}});});}
+const stopPlacing=()=>{placing=null;mapEl.classList.remove('placing');$('banner').hidden=true;};
+$('editbtn').onclick=()=>{editing=!editing;$('editbtn').textContent=editing?'수정 끝내기':'일정 수정';$('addbox').hidden=!editing;$('resetbtn').hidden=!editing;stopPlacing();drawDays();};
+let armed=0;$('resetbtn').onclick=()=>{const b=$('resetbtn');if(!armed){b.textContent='한 번 더 누르면 되돌려요';armed=setTimeout(()=>{armed=0;b.textContent='처음 일정으로';},4000);return;}clearTimeout(armed);armed=0;b.textContent='처음 일정으로';P=clone(P0);render();save();};
+$('cancelplace').onclick=stopPlacing;
+$('days').addEventListener('change',e=>{const el=e.target.closest('[data-f]');if(!el)return;const p=byId(el.dataset.id);if(!p)return;const f=el.dataset.f;
+if(f==='d'){p.d=+el.value;P.splice(P.indexOf(p),1);P.push(p);render();}
+else{p[f]=el.value;drawMap();const c=$('c-'+p.id);c.querySelector('h3').textContent=p.n;c.querySelector('.time').textContent=p.t;c.querySelector('.tip').textContent=p.tip;}save();});
+$('days').addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const p=byId(b.dataset.id),act=b.dataset.act;if(!p)return;
+if(act==='place'){placing=p.id;mapEl.classList.add('placing');$('banner').hidden=false;$('bannertext').textContent=p.n+' 위치를 지도에서 눌러 주세요';mapEl.scrollIntoView({behavior:'smooth',block:'center'});return;}
+if(act==='del'){if(b.textContent==='삭제'){b.textContent='한 번 더 누르면 삭제';setTimeout(()=>{b.textContent='삭제';},4000);return;}P.splice(P.indexOf(p),1);}
+else{const same=P.filter(x=>x.d===p.d),other=same[same.indexOf(p)+(act==='up'?-1:1)];if(!other)return;const i=P.indexOf(p),j=P.indexOf(other);P[i]=other;P[j]=p;}
+render();save();});
+$('addbox').onsubmit=e=>{e.preventDefault();const f=e.target.elements,n=f.n.value.trim();if(!n)return;
+P.push({id:'u'+Date.now().toString(36),d:+f.d.value,n,t:f.t.value,a:f.a.value,h:'',m:'',tip:f.tip.value});e.target.reset();render();save();};
+function select(id){document.querySelectorAll('.on').forEach(x=>x.classList.remove('on'));document.querySelectorAll(`[data-id="${id}"]:is(.pin,#legend button)`).forEach(x=>x.classList.add('on'));const c=$('c-'+id);if(c){c.classList.add('on');c.scrollIntoView({behavior:'smooth',block:'center'});}}
+$('legend').addEventListener('click',e=>{const t=e.target.closest('[data-id]');if(t)select(t.dataset.id);});
+$('fitcity').onclick=()=>fit(false);$('fitall').onclick=()=>fit(true);
+if(window.naver&&naver.maps){map=new naver.maps.Map(mapEl,{center:new naver.maps.LatLng(35.981,126.715),zoom:13});
+naver.maps.Event.addListener(map,'click',e=>{if(!placing)return;const p=byId(placing);if(p){p.lat=e.coord.lat();p.lng=e.coord.lng();p.moved=1;render();save();}stopPlacing();});
+drawMap();fit(false);
+naver.maps.onJSContentLoaded=geocode;if(naver.maps.Service)geocode();}
+else{const e=$('maperr');e.hidden=false;e.textContent='네이버 지도를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.';}
+}
+</script>
+</body>
+</html>
