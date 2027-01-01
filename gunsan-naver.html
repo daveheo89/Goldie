@@ -129,12 +129,13 @@ const P0=[
 {id:'huga',d:1,n:'키친후가 (꽃새우버거)',t:'12:30 포장',lat:35.9650,lng:126.7330,a:'군산시 양안로 32',h:'11:00~19:30 · 일요일 휴무 · 0507-1447-1221',m:'새우폭탄버거 (꽃새우 12마리 + 치즈누룽지)',tip:'포장해서 선유도에서 간식으로. 매장 옆에 주차장이 있어요.',sun:1},
 {id:'sun',d:1,n:'선유도',t:'13:40~16:30',lat:35.8136,lng:126.4118,a:'군산시 옥도면 선유도',h:'상시 개방',m:'장자도 대장봉 → 옥돌해변 데크길 → 선유도 해수욕장·망주봉',tip:'자가용으로 새만금방조제를 지나 다리로 들어가요. 장자도나 해수욕장 주변에 주차하세요.'},
 {id:'fish',d:1,n:'군산수산물종합센터',t:'17:20 저녁 (회)',lat:35.99399,lng:126.70474,a:'군산시 내항2길 216',h:'07:00~20:00 · 매주 화요일 휴무 · 063-442-4822',m:'1층에서 활어 고르고 2층 상차림 식당에서 회',tip:'20시에 닫아요. 선유도에서 16:30에는 출발하세요.'},
-{id:'in',d:1,k:'stay',n:'게스트하우스 다호',t:'19:00 체크인',lat:35.9873,lng:126.7128,a:'군산시 구영7길 101',h:'체크인 15:00부터 · 체크아웃 11:00',m:'적산가옥을 고친 게스트하우스',tip:'원도심 한가운데라 일흥옥, 초원사진관까지 걸어서 다녀요.'},
-{id:'il',d:2,n:'일흥옥',t:'08:00 아침',lat:35.9862,lng:126.7098,a:'군산시 구영7길 25',h:'아침 일찍 열어 오후에 닫아요 (후기 기준)',m:'군산식 콩나물국밥, 모주',tip:'1975년 문을 연 백년가게. 숙소에서 걸어서 약 5분.'},
+{id:'in',d:1,k:'stay',n:'게스트하우스 다호',t:'19:00 체크인',lat:35.9873,lng:126.7128,a:'군산시 구영7길 101',h:'체크인 15:00부터 · 체크아웃 11:00',m:'적산가옥을 고친 게스트하우스',tip:'원도심 한가운데라 한일옥, 초원사진관까지 걸어서 다녀요.'},
+{id:'han',d:2,n:'한일옥',t:'07:30 아침',lat:35.9870,lng:126.7108,a:'군산시 구영3길 63',h:'06:00~21:30 · 연중무휴',m:'한우무우국 11,000원, 닭국 9,000원',tip:'초원사진관 근처. 주말엔 1~2시간 기다릴 수 있으니 일찍 가거나 테이블링으로 줄을 서세요.'},
 {id:'cho',d:2,n:'초원사진관',t:'09:00 산책',lat:35.9871,lng:126.7103,a:'군산시 구영2길 12-1',h:'09:00~21:30 (월 ~18:00) · 1·3번째 월요일 휴무 · 무료',m:'영화 「8월의 크리스마스」 촬영지',tip:'전용 주차장이 없으니 숙소에 차를 두고 걸어가세요.'},
 {id:'out',d:2,k:'stay',n:'게스트하우스 다호',t:'11:00 체크아웃',lat:35.9873,lng:126.7128,a:'군산시 구영7길 101',h:'체크아웃 11:00',m:'짐 챙겨 출발',tip:''},
 {id:'pizza',d:2,n:'지정환피자 나운점',t:'11:30 점심',lat:35.9688,lng:126.7040,a:'군산시 나운로 67',h:'11:00~22:50 · 063-466-2119',m:'퍼펙트골드, 임실치즈 피자',tip:'포장해서 가도 돼요.'},
 {id:'hot',d:2,n:'중동호떡',t:'13:00 디저트',lat:35.98247,lng:126.72243,a:'군산시 서래로 52',h:'월~토 10:00~19:00 · 일 13:00~18:00 · 063-445-0849',m:'중동호떡, 뽕잎크림치즈호떡',tip:'일요일은 1시에 열어요.'},
+{id:'il',d:0,n:'일흥옥',t:'후보 · 아침 대안',lat:35.9862,lng:126.7098,a:'군산시 구영7길 25',h:'아침 일찍 열어 오후에 닫아요 (후기 기준)',m:'군산식 콩나물국밥, 모주',tip:'1975년 문을 연 백년가게. 숙소에서 걸어서 약 5분.'},
 {id:'gi',d:0,n:'청기와집',t:'후보 · 저녁 대안',lat:35.9700,lng:126.7020,a:'군산시 상신5길 5-6',h:'11:00~21:00 · 매월 1·3번째 월요일 휴무 · 063-466-4575',m:'멸치회무침, 멍게비빔밥, 생삼겹',tip:'멸치회는 제철이 따로 있으니 전화로 확인하세요.'},
 {id:'hong',d:0,n:'홍집',t:'후보 · 2차 술집',lat:35.9845,lng:126.7195,a:'군산시 동신영길 47-3',h:'영업시간은 방문 전에 확인하세요',m:'술을 시키면 안주가 계속 나오는 술집',tip:'숙소와 가까워 첫날 마무리로 좋아요.'}
 ];
@@ -145,14 +146,17 @@ const str=(v,n=300)=>typeof v==='string'?v.slice(0,n):'';
 const clean=list=>list.filter(p=>p&&typeof p==='object').slice(0,60).map(p=>{const o={id:str(p.id,40).replace(/[^\w-]/g,''),d:[0,1,2].includes(p.d)?p.d:0};
 ['n','t','a','h','m','tip'].forEach(k=>o[k]=str(p[k]));if(p.k==='stay')o.k='stay';if(p.moved)o.moved=1;if(p.sun)o.sun=1;
 if(Number.isFinite(p.lat)&&Number.isFinite(p.lng)){o.lat=p.lat;o.lng=p.lng;}return o;});
+function upgrade(items,v){if(v>=2||items.some(p=>p.id==='han'))return items;
+const han=clone(P0.find(p=>p.id==='han')),il=items.find(p=>p.id==='il');let i=items.findIndex(p=>p.d===2);
+if(il&&il.d===2){i=items.indexOf(il);il.d=0;il.t='후보 · 아침 대안';}items.splice(i<0?items.length:i,0,han);return items;}
 let P=clone(P0),editing=false,placing=null,db=null,ready=false;
 
 const B={n:35.997,s:35.960,w:126.695,e:126.742};
 const X=g=>(g-B.w)/(B.e-B.w)*1000, Y=l=>(B.n-l)/(B.n-B.s)*860;
 const has=p=>p.lat!==undefined;
 const outside=p=>p.lat>B.n||p.lat<B.s||p.lng<B.w||p.lng>B.e;
-const nudge={cho:[-4,-46],il:[-8,6]};
-const off={gi:[-16,-26,'end'],pizza:[24,34,'start'],il:[-26,14,'end'],cho:[-26,2,'end'],in:[26,-12,'start'],out:[26,-12,'start']};
+const nudge={han:[4,-8],cho:[-4,-46],il:[-8,6]};
+const off={han:[-26,8,'end'],gi:[-16,-26,'end'],pizza:[24,34,'start'],il:[-26,14,'end'],cho:[-26,2,'end'],in:[26,-12,'start'],out:[26,-12,'start']};
 const col=p=>p.k==='stay'?'#16212a':p.d===0?'#8a959e':(p.d===1?'var(--d1)':'var(--d2)');
 const short=p=>p.n.replace(' (꽃새우버거)','').replace('게스트하우스 ','');
 const ordered=()=>[1,2,0].flatMap(d=>P.filter(p=>p.d===d));
@@ -193,12 +197,12 @@ return `<div class="daytitle"><h2 style="font-size:24px">${t}</h2></div><div cla
 const render=()=>{drawMap();drawDays();};
 
 let chain=Promise.resolve();
-function save(){const data={items:clone(P)};
+function save(){const data={items:clone(P),v:2};
 if(db){$('status').textContent='저장 중…';chain=chain.then(()=>db.doc('trip/plan').set(data)).then(()=>{$('status').textContent='저장됐어요';},()=>{local(data);$('status').textContent='계정에 저장하지 못해 이 기기에만 저장했어요';});}
 else $('status').textContent=local(data)?'이 기기에만 저장됐어요':'저장할 수 없어요. 화면을 닫으면 사라져요';}
 function local(d){try{localStorage.setItem('gunsan-plan-naver',JSON.stringify(d));return true;}catch(e){return false;}}
 function start(msg){if(ready)return;ready=true;$('editbtn').disabled=false;$('status').textContent=msg;}
-function offline(){if(ready)return;db=null;try{const d=JSON.parse(localStorage.getItem('gunsan-plan-naver'));if(d&&Array.isArray(d.items)){P=clean(d.items);render();}}catch(e){}start('수정 내용은 이 기기에만 저장돼요');}
+function offline(){if(ready)return;db=null;try{const d=JSON.parse(localStorage.getItem('gunsan-plan-naver'));if(d&&Array.isArray(d.items)){P=upgrade(clean(d.items),d.v||1);render();}}catch(e){}start('수정 내용은 이 기기에만 저장돼요');}
 render();
 offline();
 const byId=id=>P.find(p=>p.id===id);
