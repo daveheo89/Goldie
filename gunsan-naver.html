@@ -189,7 +189,7 @@ const editor=p=>`<div class="edit">${field(p,'n','이름')}${field(p,'t','시간
 const card=(p,no)=>`<article class="card" id="c-${p.id}"><div class="top"><span class="dot" style="background:${col(p)}">${no}</span><div><div class="time">${esc(p.t)}</div><h3>${esc(p.n)}</h3></div></div>
 ${p.m?`<p>${esc(p.m)}</p>`:''}<p class="tip" style="font-size:15px">${esc(p.tip)}</p>${p.sun&&p.d===2?'<p class="warn">일요일 휴무라 2일차에는 갈 수 없어요</p>':p.sun?'<p class="warn">일요일 휴무</p>':''}
 <div class="meta"><span>${esc(p.a)}</span><span>${esc(p.h)}</span></div>
-<div class="btns"><a href="https://map.naver.com/p/search/${q(p)}">네이버지도</a><a href="https://map.kakao.com/link/search/${q(p)}">카카오맵</a></div>${editing?editor(p):''}</article>`;
+<div class="btns"><a href="https://map.naver.com/p/search/${q(p)}">네이버지도</a><a href="https://map.kakao.com/link/search/${q(p)}">카카오맵</a><a href="tmap://search?name=${q(p)}">티맵</a></div>${editing?editor(p):''}</article>`;
 function legHtml(a,b,d){const l=leg(a,b);return `<div class="leg" style="--c:${d===1?'var(--d1)':'var(--d2)'}">${l?`<b>${esc(l.text)}</b><span>${esc(short(a))} → ${esc(short(b))}${l.d>=0.08?' · 약 '+l.d.toFixed(1)+'km':''}</span>`:'<span>위치를 찍으면 이동 시간이 나와요</span>'}</div>`;}
 function drawDays(){const no=numbers();
 $('days').innerHTML=[[1,'1일차 · 1월 2일 토요일'],[2,'2일차 · 1월 3일 일요일'],[0,'후보 · 이번 일정에서 뺀 곳']].map(([d,t])=>{const l=P.filter(p=>p.d===d);
