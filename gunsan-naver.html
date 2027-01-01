@@ -129,6 +129,7 @@ const P0=[
 {id:'huga',d:1,n:'키친후가 (꽃새우버거)',t:'12:30 포장',lat:35.9650,lng:126.7330,a:'군산시 양안로 32',h:'11:00~19:30 · 일요일 휴무 · 0507-1447-1221',m:'새우폭탄버거 (꽃새우 12마리 + 치즈누룽지)',tip:'포장해서 선유도에서 간식으로. 매장 옆에 주차장이 있어요.',sun:1},
 {id:'sun',d:1,n:'선유도 · 장자도 대장봉 주차장',t:'13:40~16:30',lat:35.8083,lng:126.4030,a:'군산시 옥도면 장자도리 22-5',h:'상시 개방',m:'장자도 주차 → 대장봉 → 옥돌해변 데크길 → 선유도 해수욕장·망주봉',tip:'대장도는 차가 못 들어가요. 장자도 공영주차장에 세우고 걸어가세요.'},
 {id:'fish',d:1,n:'군산수산물종합센터',t:'17:20 저녁 (회)',lat:35.99399,lng:126.70474,a:'군산시 내항2길 216',h:'07:00~20:00 · 매주 화요일 휴무 · 063-442-4822',m:'1층에서 활어 고르고 2층 상차림 식당에서 회',tip:'20시에 닫아요. 선유도에서 16:30에는 출발하세요.'},
+{id:'sdl',d:1,n:'순돌이곱창',t:'18:40 야식 포장',lat:35.9858,lng:126.7135,a:'군산시 우체통거리2길 43-9',h:'영업시간·휴무는 방문 전 확인',m:'곱창·막창·갈비 (야식 포장)',tip:'웨이팅이 길어요. 주문해 두고 체크인한 뒤 찾아오세요.'},
 {id:'in',d:1,k:'stay',n:'게스트하우스 다호',t:'19:00 체크인',lat:35.9873,lng:126.7128,a:'군산시 구영7길 101',h:'체크인 15:00부터 · 체크아웃 11:00',m:'적산가옥을 고친 게스트하우스',tip:'원도심 한가운데라 한일옥, 초원사진관까지 걸어서 다녀요.'},
 {id:'han',d:2,n:'한일옥',t:'07:30 아침',lat:35.9870,lng:126.7108,a:'군산시 구영3길 63',h:'06:00~21:30 · 연중무휴',m:'한우무우국 11,000원, 닭국 9,000원',tip:'초원사진관 근처. 주말엔 1~2시간 기다릴 수 있으니 일찍 가거나 테이블링으로 줄을 서세요.'},
 {id:'lee',d:2,n:'이성당',t:'08:20 빵 포장',lat:35.9871,lng:126.7113,a:'군산시 중앙로 177',h:'일~목 08:00~21:30 (동계 단축 가능) · 매월 2~3회 휴무 · 063-445-2772',m:'단팥빵, 야채빵',tip:'휴무일은 온라인 공지로 확인하세요. 단팥빵·야채빵은 줄이 길 수 있어요.'},
@@ -157,13 +158,15 @@ function addMuseum(items,v){if(v>=4||items.some(p=>p.id==='mus'))return items;co
 if(i<0){items.forEach((p,k)=>{if(p.d===2)i=k;});}items.splice(i<0?items.length:i+1,0,x);return items;}
 function addLee(items,v){if(v>=5||items.some(p=>p.id==='lee'))return items;const x=clone(P0.find(p=>p.id==='lee'));let i=items.findIndex(p=>p.id==='han'&&p.d===2);
 if(i>=0)i++;else{i=items.findIndex(p=>p.d===2);if(i<0)i=items.length;}items.splice(i,0,x);return items;}
+function addSdl(items,v){if(v>=6||items.some(p=>p.id==='sdl'))return items;const x=clone(P0.find(p=>p.id==='sdl'));let i=items.findIndex(p=>p.id==='in'&&p.d===1);
+if(i<0){items.forEach((p,k)=>{if(p.d===1)i=k+1;});if(i<0)i=0;}items.splice(i,0,x);return items;}
 let P=clone(P0),editing=false,placing=null,db=null,ready=false;
 
 const B={n:35.997,s:35.960,w:126.695,e:126.742};
 const X=g=>(g-B.w)/(B.e-B.w)*1000, Y=l=>(B.n-l)/(B.n-B.s)*860;
 const has=p=>p.lat!==undefined;
 const outside=p=>p.lat>B.n||p.lat<B.s||p.lng<B.w||p.lng>B.e;
-const nudge={lee:[42,10],han:[4,-8],cho:[-4,-46],il:[-8,6]};
+const nudge={sdl:[26,6],lee:[42,10],han:[4,-8],cho:[-4,-46],il:[-8,6]};
 const off={han:[-26,8,'end'],gi:[-16,-26,'end'],pizza:[24,34,'start'],il:[-26,14,'end'],cho:[-26,2,'end'],in:[26,-12,'start'],out:[26,-12,'start']};
 const col=p=>p.k==='stay'?'#16212a':p.d===0?'#8a959e':(p.d===1?'var(--d1)':'var(--d2)');
 const short=p=>p.id==='sun'?'장자도 주차장':p.n.replace(' (꽃새우버거)','').replace('게스트하우스 ','');
@@ -205,12 +208,12 @@ return `<div class="daytitle"><h2 style="font-size:24px">${t}</h2></div><div cla
 const render=()=>{drawMap();drawDays();};
 
 let chain=Promise.resolve();
-function save(){const data={items:clone(P),v:5};
+function save(){const data={items:clone(P),v:6};
 if(db){$('status').textContent='저장 중…';chain=chain.then(()=>db.doc('trip/plan').set(data)).then(()=>{$('status').textContent='저장됐어요';},()=>{local(data);$('status').textContent='계정에 저장하지 못해 이 기기에만 저장했어요';});}
 else $('status').textContent=local(data)?'이 기기에만 저장됐어요':'저장할 수 없어요. 화면을 닫으면 사라져요';}
 function local(d){try{localStorage.setItem('gunsan-plan-naver',JSON.stringify(d));return true;}catch(e){return false;}}
 function start(msg){if(ready)return;ready=true;$('editbtn').disabled=false;$('status').textContent=msg;}
-function offline(){if(ready)return;db=null;try{const d=JSON.parse(localStorage.getItem('gunsan-plan-naver'));if(d&&Array.isArray(d.items)){P=addLee(addMuseum(upgrade(clean(d.items),d.v||1),d.v||1),d.v||1);render();}}catch(e){}start('수정 내용은 이 기기에만 저장돼요');}
+function offline(){if(ready)return;db=null;try{const d=JSON.parse(localStorage.getItem('gunsan-plan-naver'));if(d&&Array.isArray(d.items)){P=addSdl(addLee(addMuseum(upgrade(clean(d.items),d.v||1),d.v||1),d.v||1),d.v||1);render();}}catch(e){}start('수정 내용은 이 기기에만 저장돼요');}
 render();
 offline();
 const byId=id=>P.find(p=>p.id===id);
