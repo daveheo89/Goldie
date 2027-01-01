@@ -131,6 +131,7 @@ const P0=[
 {id:'fish',d:1,n:'군산수산물종합센터',t:'17:20 저녁 (회)',lat:35.99399,lng:126.70474,a:'군산시 내항2길 216',h:'07:00~20:00 · 매주 화요일 휴무 · 063-442-4822',m:'1층에서 활어 고르고 2층 상차림 식당에서 회',tip:'20시에 닫아요. 선유도에서 16:30에는 출발하세요.'},
 {id:'in',d:1,k:'stay',n:'게스트하우스 다호',t:'19:00 체크인',lat:35.9873,lng:126.7128,a:'군산시 구영7길 101',h:'체크인 15:00부터 · 체크아웃 11:00',m:'적산가옥을 고친 게스트하우스',tip:'원도심 한가운데라 한일옥, 초원사진관까지 걸어서 다녀요.'},
 {id:'han',d:2,n:'한일옥',t:'07:30 아침',lat:35.9870,lng:126.7108,a:'군산시 구영3길 63',h:'06:00~21:30 · 연중무휴',m:'한우무우국 11,000원, 닭국 9,000원',tip:'초원사진관 근처. 주말엔 1~2시간 기다릴 수 있으니 일찍 가거나 테이블링으로 줄을 서세요.'},
+{id:'lee',d:2,n:'이성당',t:'08:20 빵 포장',lat:35.9871,lng:126.7113,a:'군산시 중앙로 177',h:'일~목 08:00~21:30 (동계 단축 가능) · 매월 2~3회 휴무 · 063-445-2772',m:'단팥빵, 야채빵',tip:'휴무일은 온라인 공지로 확인하세요. 단팥빵·야채빵은 줄이 길 수 있어요.'},
 {id:'cho',d:2,n:'초원사진관',t:'09:00 산책',lat:35.9871,lng:126.7103,a:'군산시 구영2길 12-1',h:'09:00~21:30 (월 ~18:00) · 1·3번째 월요일 휴무 · 무료',m:'영화 「8월의 크리스마스」 촬영지',tip:'전용 주차장이 없으니 숙소에 차를 두고 걸어가세요.'},
 {id:'mus',d:2,n:'군산근대역사박물관',t:'09:30 관람',lat:35.9906,lng:126.7118,a:'군산시 해망로 240',h:'11~2월 09:00~17:00 (입장 16:30까지) · 매주 월요일·1월 1일 휴관',m:'군산의 근대 생활사와 해양물류 전시',tip:'10:30쯤 나오면 11시 체크아웃에 맞아요. 유료 입장이에요.'},
 {id:'out',d:2,k:'stay',n:'게스트하우스 다호',t:'11:00 체크아웃',lat:35.9873,lng:126.7128,a:'군산시 구영7길 101',h:'체크아웃 11:00',m:'짐 챙겨 출발',tip:''},
@@ -154,13 +155,15 @@ const han=clone(P0.find(p=>p.id==='han')),il=items.find(p=>p.id==='il');let i=it
 if(il&&il.d===2){i=items.indexOf(il);il.d=0;il.t='후보 · 아침 대안';}items.splice(i<0?items.length:i,0,han);return items;}
 function addMuseum(items,v){if(v>=4||items.some(p=>p.id==='mus'))return items;const x=clone(P0.find(p=>p.id==='mus'));let i=items.findIndex(p=>p.id==='cho'&&p.d===2);
 if(i<0){items.forEach((p,k)=>{if(p.d===2)i=k;});}items.splice(i<0?items.length:i+1,0,x);return items;}
+function addLee(items,v){if(v>=5||items.some(p=>p.id==='lee'))return items;const x=clone(P0.find(p=>p.id==='lee'));let i=items.findIndex(p=>p.id==='han'&&p.d===2);
+if(i>=0)i++;else{i=items.findIndex(p=>p.d===2);if(i<0)i=items.length;}items.splice(i,0,x);return items;}
 let P=clone(P0),editing=false,placing=null,db=null,ready=false;
 
 const B={n:35.997,s:35.960,w:126.695,e:126.742};
 const X=g=>(g-B.w)/(B.e-B.w)*1000, Y=l=>(B.n-l)/(B.n-B.s)*860;
 const has=p=>p.lat!==undefined;
 const outside=p=>p.lat>B.n||p.lat<B.s||p.lng<B.w||p.lng>B.e;
-const nudge={han:[4,-8],cho:[-4,-46],il:[-8,6]};
+const nudge={lee:[42,10],han:[4,-8],cho:[-4,-46],il:[-8,6]};
 const off={han:[-26,8,'end'],gi:[-16,-26,'end'],pizza:[24,34,'start'],il:[-26,14,'end'],cho:[-26,2,'end'],in:[26,-12,'start'],out:[26,-12,'start']};
 const col=p=>p.k==='stay'?'#16212a':p.d===0?'#8a959e':(p.d===1?'var(--d1)':'var(--d2)');
 const short=p=>p.id==='sun'?'장자도 주차장':p.n.replace(' (꽃새우버거)','').replace('게스트하우스 ','');
@@ -202,12 +205,12 @@ return `<div class="daytitle"><h2 style="font-size:24px">${t}</h2></div><div cla
 const render=()=>{drawMap();drawDays();};
 
 let chain=Promise.resolve();
-function save(){const data={items:clone(P),v:4};
+function save(){const data={items:clone(P),v:5};
 if(db){$('status').textContent='저장 중…';chain=chain.then(()=>db.doc('trip/plan').set(data)).then(()=>{$('status').textContent='저장됐어요';},()=>{local(data);$('status').textContent='계정에 저장하지 못해 이 기기에만 저장했어요';});}
 else $('status').textContent=local(data)?'이 기기에만 저장됐어요':'저장할 수 없어요. 화면을 닫으면 사라져요';}
 function local(d){try{localStorage.setItem('gunsan-plan-naver',JSON.stringify(d));return true;}catch(e){return false;}}
 function start(msg){if(ready)return;ready=true;$('editbtn').disabled=false;$('status').textContent=msg;}
-function offline(){if(ready)return;db=null;try{const d=JSON.parse(localStorage.getItem('gunsan-plan-naver'));if(d&&Array.isArray(d.items)){P=addMuseum(upgrade(clean(d.items),d.v||1),d.v||1);render();}}catch(e){}start('수정 내용은 이 기기에만 저장돼요');}
+function offline(){if(ready)return;db=null;try{const d=JSON.parse(localStorage.getItem('gunsan-plan-naver'));if(d&&Array.isArray(d.items)){P=addLee(addMuseum(upgrade(clean(d.items),d.v||1),d.v||1),d.v||1);render();}}catch(e){}start('수정 내용은 이 기기에만 저장돼요');}
 render();
 offline();
 const byId=id=>P.find(p=>p.id===id);
