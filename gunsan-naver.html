@@ -132,6 +132,7 @@ const P0=[
 {id:'in',d:1,k:'stay',n:'게스트하우스 다호',t:'19:00 체크인',lat:35.9873,lng:126.7128,a:'군산시 구영7길 101',h:'체크인 15:00부터 · 체크아웃 11:00',m:'적산가옥을 고친 게스트하우스',tip:'원도심 한가운데라 한일옥, 초원사진관까지 걸어서 다녀요.'},
 {id:'han',d:2,n:'한일옥',t:'07:30 아침',lat:35.9870,lng:126.7108,a:'군산시 구영3길 63',h:'06:00~21:30 · 연중무휴',m:'한우무우국 11,000원, 닭국 9,000원',tip:'초원사진관 근처. 주말엔 1~2시간 기다릴 수 있으니 일찍 가거나 테이블링으로 줄을 서세요.'},
 {id:'cho',d:2,n:'초원사진관',t:'09:00 산책',lat:35.9871,lng:126.7103,a:'군산시 구영2길 12-1',h:'09:00~21:30 (월 ~18:00) · 1·3번째 월요일 휴무 · 무료',m:'영화 「8월의 크리스마스」 촬영지',tip:'전용 주차장이 없으니 숙소에 차를 두고 걸어가세요.'},
+{id:'mus',d:2,n:'군산근대역사박물관',t:'09:30 관람',lat:35.9906,lng:126.7118,a:'군산시 해망로 240',h:'11~2월 09:00~17:00 (입장 16:30까지) · 매주 월요일·1월 1일 휴관',m:'군산의 근대 생활사와 해양물류 전시',tip:'10:30쯤 나오면 11시 체크아웃에 맞아요. 유료 입장이에요.'},
 {id:'out',d:2,k:'stay',n:'게스트하우스 다호',t:'11:00 체크아웃',lat:35.9873,lng:126.7128,a:'군산시 구영7길 101',h:'체크아웃 11:00',m:'짐 챙겨 출발',tip:''},
 {id:'pizza',d:2,n:'지정환피자 나운점',t:'11:30 점심',lat:35.9688,lng:126.7040,a:'군산시 나운로 67',h:'11:00~22:50 · 063-466-2119',m:'퍼펙트골드, 임실치즈 피자',tip:'포장해서 가도 돼요.'},
 {id:'hot',d:2,n:'중동호떡',t:'13:00 디저트',lat:35.98247,lng:126.72243,a:'군산시 서래로 52',h:'월~토 10:00~19:00 · 일 13:00~18:00 · 063-445-0849',m:'중동호떡, 뽕잎크림치즈호떡',tip:'일요일은 1시에 열어요.'},
@@ -151,6 +152,8 @@ if(v<3&&sp){const nw=P0.find(p=>p.id==='sun');if(sp.n==='선유도')sp.n=nw.n;if
 if(v>=2||items.some(p=>p.id==='han'))return items;
 const han=clone(P0.find(p=>p.id==='han')),il=items.find(p=>p.id==='il');let i=items.findIndex(p=>p.d===2);
 if(il&&il.d===2){i=items.indexOf(il);il.d=0;il.t='후보 · 아침 대안';}items.splice(i<0?items.length:i,0,han);return items;}
+function addMuseum(items,v){if(v>=4||items.some(p=>p.id==='mus'))return items;const x=clone(P0.find(p=>p.id==='mus'));let i=items.findIndex(p=>p.id==='cho'&&p.d===2);
+if(i<0){items.forEach((p,k)=>{if(p.d===2)i=k;});}items.splice(i<0?items.length:i+1,0,x);return items;}
 let P=clone(P0),editing=false,placing=null,db=null,ready=false;
 
 const B={n:35.997,s:35.960,w:126.695,e:126.742};
@@ -199,12 +202,12 @@ return `<div class="daytitle"><h2 style="font-size:24px">${t}</h2></div><div cla
 const render=()=>{drawMap();drawDays();};
 
 let chain=Promise.resolve();
-function save(){const data={items:clone(P),v:3};
+function save(){const data={items:clone(P),v:4};
 if(db){$('status').textContent='저장 중…';chain=chain.then(()=>db.doc('trip/plan').set(data)).then(()=>{$('status').textContent='저장됐어요';},()=>{local(data);$('status').textContent='계정에 저장하지 못해 이 기기에만 저장했어요';});}
 else $('status').textContent=local(data)?'이 기기에만 저장됐어요':'저장할 수 없어요. 화면을 닫으면 사라져요';}
 function local(d){try{localStorage.setItem('gunsan-plan-naver',JSON.stringify(d));return true;}catch(e){return false;}}
 function start(msg){if(ready)return;ready=true;$('editbtn').disabled=false;$('status').textContent=msg;}
-function offline(){if(ready)return;db=null;try{const d=JSON.parse(localStorage.getItem('gunsan-plan-naver'));if(d&&Array.isArray(d.items)){P=upgrade(clean(d.items),d.v||1);render();}}catch(e){}start('수정 내용은 이 기기에만 저장돼요');}
+function offline(){if(ready)return;db=null;try{const d=JSON.parse(localStorage.getItem('gunsan-plan-naver'));if(d&&Array.isArray(d.items)){P=addMuseum(upgrade(clean(d.items),d.v||1),d.v||1);render();}}catch(e){}start('수정 내용은 이 기기에만 저장돼요');}
 render();
 offline();
 const byId=id=>P.find(p=>p.id===id);
