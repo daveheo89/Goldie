@@ -127,7 +127,7 @@ footer{padding:28px 0 40px;color:var(--sub);font-size:13px}
 const P0=[
 {id:'bok',d:1,n:'복성루',t:'11:00 도착 · 점심',lat:35.97816,lng:126.71576,a:'군산시 월명로 382',h:'10:00~16:00 · 일요일 휴무 · 063-445-8412',m:'짬뽕, 물짜장, 잡채밥',tip:'군산 3대 짬뽕집. 주말엔 1시간 넘게 기다릴 수 있어요. 늦어지면 선유도 시간이 줄어요.',sun:1},
 {id:'huga',d:1,n:'키친후가 (꽃새우버거)',t:'12:30 포장',lat:35.9650,lng:126.7330,a:'군산시 양안로 32',h:'11:00~19:30 · 일요일 휴무 · 0507-1447-1221',m:'새우폭탄버거 (꽃새우 12마리 + 치즈누룽지)',tip:'포장해서 선유도에서 간식으로. 매장 옆에 주차장이 있어요.',sun:1},
-{id:'sun',d:1,n:'선유도',t:'13:40~16:30',lat:35.8136,lng:126.4118,a:'군산시 옥도면 선유도',h:'상시 개방',m:'장자도 대장봉 → 옥돌해변 데크길 → 선유도 해수욕장·망주봉',tip:'자가용으로 새만금방조제를 지나 다리로 들어가요. 장자도나 해수욕장 주변에 주차하세요.'},
+{id:'sun',d:1,n:'선유도 · 장자도 대장봉 주차장',t:'13:40~16:30',lat:35.8083,lng:126.4030,a:'군산시 옥도면 장자도리 22-5',h:'상시 개방',m:'장자도 주차 → 대장봉 → 옥돌해변 데크길 → 선유도 해수욕장·망주봉',tip:'대장도는 차가 못 들어가요. 장자도 공영주차장에 세우고 걸어가세요.'},
 {id:'fish',d:1,n:'군산수산물종합센터',t:'17:20 저녁 (회)',lat:35.99399,lng:126.70474,a:'군산시 내항2길 216',h:'07:00~20:00 · 매주 화요일 휴무 · 063-442-4822',m:'1층에서 활어 고르고 2층 상차림 식당에서 회',tip:'20시에 닫아요. 선유도에서 16:30에는 출발하세요.'},
 {id:'in',d:1,k:'stay',n:'게스트하우스 다호',t:'19:00 체크인',lat:35.9873,lng:126.7128,a:'군산시 구영7길 101',h:'체크인 15:00부터 · 체크아웃 11:00',m:'적산가옥을 고친 게스트하우스',tip:'원도심 한가운데라 한일옥, 초원사진관까지 걸어서 다녀요.'},
 {id:'han',d:2,n:'한일옥',t:'07:30 아침',lat:35.9870,lng:126.7108,a:'군산시 구영3길 63',h:'06:00~21:30 · 연중무휴',m:'한우무우국 11,000원, 닭국 9,000원',tip:'초원사진관 근처. 주말엔 1~2시간 기다릴 수 있으니 일찍 가거나 테이블링으로 줄을 서세요.'},
@@ -146,7 +146,9 @@ const str=(v,n=300)=>typeof v==='string'?v.slice(0,n):'';
 const clean=list=>list.filter(p=>p&&typeof p==='object').slice(0,60).map(p=>{const o={id:str(p.id,40).replace(/[^\w-]/g,''),d:[0,1,2].includes(p.d)?p.d:0};
 ['n','t','a','h','m','tip'].forEach(k=>o[k]=str(p[k]));if(p.k==='stay')o.k='stay';if(p.moved)o.moved=1;if(p.sun)o.sun=1;
 if(Number.isFinite(p.lat)&&Number.isFinite(p.lng)){o.lat=p.lat;o.lng=p.lng;}return o;});
-function upgrade(items,v){if(v>=2||items.some(p=>p.id==='han'))return items;
+function upgrade(items,v){const sp=items.find(p=>p.id==='sun');
+if(v<3&&sp){const nw=P0.find(p=>p.id==='sun');if(sp.n==='선유도')sp.n=nw.n;if(sp.m==='장자도 대장봉 → 옥돌해변 데크길 → 선유도 해수욕장·망주봉')sp.m=nw.m;if(sp.tip==='자가용으로 새만금방조제를 지나 다리로 들어가요. 장자도나 해수욕장 주변에 주차하세요.')sp.tip=nw.tip;sp.a=nw.a;if(!sp.moved){sp.lat=nw.lat;sp.lng=nw.lng;}}
+if(v>=2||items.some(p=>p.id==='han'))return items;
 const han=clone(P0.find(p=>p.id==='han')),il=items.find(p=>p.id==='il');let i=items.findIndex(p=>p.d===2);
 if(il&&il.d===2){i=items.indexOf(il);il.d=0;il.t='후보 · 아침 대안';}items.splice(i<0?items.length:i,0,han);return items;}
 let P=clone(P0),editing=false,placing=null,db=null,ready=false;
@@ -158,7 +160,7 @@ const outside=p=>p.lat>B.n||p.lat<B.s||p.lng<B.w||p.lng>B.e;
 const nudge={han:[4,-8],cho:[-4,-46],il:[-8,6]};
 const off={han:[-26,8,'end'],gi:[-16,-26,'end'],pizza:[24,34,'start'],il:[-26,14,'end'],cho:[-26,2,'end'],in:[26,-12,'start'],out:[26,-12,'start']};
 const col=p=>p.k==='stay'?'#16212a':p.d===0?'#8a959e':(p.d===1?'var(--d1)':'var(--d2)');
-const short=p=>p.n.replace(' (꽃새우버거)','').replace('게스트하우스 ','');
+const short=p=>p.id==='sun'?'장자도 주차장':p.n.replace(' (꽃새우버거)','').replace('게스트하우스 ','');
 const ordered=()=>[1,2,0].flatMap(d=>P.filter(p=>p.d===d));
 function numbers(){const m=new Map();let n=0;ordered().forEach(p=>m.set(p,p.k==='stay'?'숙':++n));return m;}
 function pos(){const m=new Map();let k=0;ordered().filter(has).forEach(p=>{if(outside(p))m.set(p,[70+190*k++,756]);else{const d=nudge[p.id]||[0,0];m.set(p,[X(p.lng)+d[0],Y(p.lat)+d[1]]);}});return m;}
@@ -181,7 +183,7 @@ const m=new naver.maps.Marker({map,position:ll(p),title:p.n,icon:{content:`<div 
 naver.maps.Event.addListener(m,'click',()=>{if(!placing)select(p.id);});layers.push(m);});}
 $('legend').innerHTML=ordered().map(p=>`<button data-id="${p.id}"><span class="dot" style="background:${col(p)}">${no.get(p)}</span><span>${esc(p.n)}<small>${p.d?p.d+'일차 · ':''}${esc(p.t)}</small></span></button>`).join('');}
 
-const q=p=>encodeURIComponent('군산 '+p.n.replace(' (꽃새우버거)','').replace(' 나운점',' 군산점'));
+const q=p=>p.id==='sun'?encodeURIComponent('장자도 공영주차장'):encodeURIComponent('군산 '+p.n.replace(' (꽃새우버거)','').replace(' 나운점',' 군산점'));
 const field=(p,k,label,area)=>`<label>${label}${area?`<textarea rows="2" data-f="${k}" data-id="${p.id}" maxlength="300">${esc(p[k])}</textarea>`:`<input data-f="${k}" data-id="${p.id}" value="${esc(p[k])}" maxlength="80">`}</label>`;
 const editor=p=>`<div class="edit">${field(p,'n','이름')}${field(p,'t','시간')}${field(p,'tip','메모',true)}
 <label>날짜<select data-f="d" data-id="${p.id}">${[[1,'1일차 (토)'],[2,'2일차 (일)'],[0,'후보']].map(([v,t])=>`<option value="${v}"${p.d===v?' selected':''}>${t}</option>`).join('')}</select></label>
@@ -197,7 +199,7 @@ return `<div class="daytitle"><h2 style="font-size:24px">${t}</h2></div><div cla
 const render=()=>{drawMap();drawDays();};
 
 let chain=Promise.resolve();
-function save(){const data={items:clone(P),v:2};
+function save(){const data={items:clone(P),v:3};
 if(db){$('status').textContent='저장 중…';chain=chain.then(()=>db.doc('trip/plan').set(data)).then(()=>{$('status').textContent='저장됐어요';},()=>{local(data);$('status').textContent='계정에 저장하지 못해 이 기기에만 저장했어요';});}
 else $('status').textContent=local(data)?'이 기기에만 저장됐어요':'저장할 수 없어요. 화면을 닫으면 사라져요';}
 function local(d){try{localStorage.setItem('gunsan-plan-naver',JSON.stringify(d));return true;}catch(e){return false;}}
@@ -207,7 +209,7 @@ render();
 offline();
 const byId=id=>P.find(p=>p.id===id);
 let coded=false;
-function geocode(){if(coded||!window.naver||!naver.maps.Service)return;coded=true;P0.filter(d=>d.id!=='sun').forEach(d=>{naver.maps.Service.geocode({query:'전북 '+d.a},(st,res)=>{const a=res&&res.v2&&res.v2.addresses&&res.v2.addresses[0];if(st!==naver.maps.Service.Status.OK||!a)return;
+function geocode(){if(coded||!window.naver||!naver.maps.Service)return;coded=true;P0.forEach(d=>{naver.maps.Service.geocode({query:'전북 '+d.a},(st,res)=>{const a=res&&res.v2&&res.v2.addresses&&res.v2.addresses[0];if(st!==naver.maps.Service.Status.OK||!a)return;
 const lat=+a.y,lng=+a.x;d.lat=lat;d.lng=lng;const p=byId(d.id);if(p&&!p.moved){p.lat=lat;p.lng=lng;drawMap();drawDays();fit(false);}});});}
 const stopPlacing=()=>{placing=null;mapEl.classList.remove('placing');$('banner').hidden=true;};
 $('editbtn').onclick=()=>{editing=!editing;$('editbtn').textContent=editing?'수정 끝내기':'일정 수정';$('addbox').hidden=!editing;$('resetbtn').hidden=!editing;stopPlacing();drawDays();};
