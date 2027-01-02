@@ -161,7 +161,14 @@ function park(items){
 if(items.some(p=>p.id==='park'))return items;
 const x={id:'park',d:1,n:'다호 앞 공영주차장',t:'13:00 주차',lat:35.9875,lng:126.7131,a:'군산시 구영7길 101 앞',h:'무료 후기 있음 · 현장 요금판 확인',m:'차를 두고 걸어서 원도심 구경',tip:'꽉 찼으면 근대역사박물관 무료 주차장(해망로 240)으로 가세요.'};
 const i=items.findIndex(p=>p.id==='cho'&&p.d===1);if(i<0)items.push(x);else items.splice(i,0,x);return items;}
-today(P0);park(P0);
+function wang(items){
+if(items.some(p=>p.id==='wang'))return items;
+const x={id:'wang',d:1,n:'왕산중화요리',t:'11:00 도착 · 점심',lat:35.9728,lng:126.7145,a:'군산시 대학로 209',h:'10:00~18:00 · 화요일 휴무',m:'콩나물 짬뽕',tip:'고기가 들어가는지 주문 전에 확인하세요. 063-467-1318'};
+const i=items.findIndex(p=>p.id==='bok');
+if(i<0){items.unshift(x);return items;}
+const b=items[i];if(b.d===1){x.t=b.t.replace('복성루','').trim()||x.t;b.d=0;b.t='후보 · 이번엔 제외';items.splice(i,0,x);}else items.unshift(x);
+return items;}
+today(P0);park(P0);wang(P0);
 const $=id=>document.getElementById(id);
 const clone=x=>JSON.parse(JSON.stringify(x));
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -231,15 +238,16 @@ $('days').innerHTML=[[1,'1일차 · 1월 2일 토요일'],[2,'2일차 · 1월 3�
 return `<div class="daytitle"><h2 style="font-size:24px">${t}</h2></div><div class="flow">${l.map((p,i)=>card(p,no.get(p))+(d&&l[i+1]?legHtml(p,l[i+1],d):(!d?'<div style="height:12px"></div>':''))).join('')||'<p class="status">아직 없어요</p>'}</div>`;}).join('');}
 const up9=(l,v)=>v<9?today(l):l;
 const up10=(l,v)=>v<10?park(l):l;
+const up11=(l,v)=>v<11?wang(l):l;
 const render=()=>{drawMap();drawDays();};
 
 let chain=Promise.resolve();
-function save(){const data={items:clone(P),v:10};
+function save(){const data={items:clone(P),v:11};
 if(db){$('status').textContent='저장 중…';chain=chain.then(()=>db.doc('trip/plan').set(data)).then(()=>{$('status').textContent='저장됐어요';},()=>{local(data);$('status').textContent='계정에 저장하지 못해 이 기기에만 저장했어요';});}
 else $('status').textContent=local(data)?'이 기기에만 저장됐어요':'저장할 수 없어요. 화면을 닫으면 사라져요';}
 function local(d){try{localStorage.setItem('gunsan-plan-naver',JSON.stringify(d));return true;}catch(e){return false;}}
 function start(msg){if(ready)return;ready=true;$('editbtn').disabled=false;$('status').textContent=msg;}
-function offline(){if(ready)return;db=null;try{const d=JSON.parse(localStorage.getItem('gunsan-plan-naver'));if(d&&Array.isArray(d.items)){P=up10(up9(addEmuk(addBok(addSdl(addLee(addMuseum(upgrade(clean(d.items),d.v||1),d.v||1),d.v||1),d.v||1),d.v||1),d.v||1),d.v||1),d.v||1);render();}}catch(e){}start('수정 내용은 이 기기에만 저장돼요');}
+function offline(){if(ready)return;db=null;try{const d=JSON.parse(localStorage.getItem('gunsan-plan-naver'));if(d&&Array.isArray(d.items)){P=up11(up10(up9(addEmuk(addBok(addSdl(addLee(addMuseum(upgrade(clean(d.items),d.v||1),d.v||1),d.v||1),d.v||1),d.v||1),d.v||1),d.v||1),d.v||1),d.v||1);render();}}catch(e){}start('수정 내용은 이 기기에만 저장돼요');}
 render();
 offline();
 const byId=id=>P.find(p=>p.id===id);
